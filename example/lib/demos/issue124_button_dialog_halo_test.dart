@@ -45,6 +45,27 @@ import 'package:flutter/scheduler.dart' show timeDilation;
 ///
 /// *Dialog* picks the route: Material `showDialog` (the reporter's case) or
 /// `showCupertinoDialog`. Both are `PopupRoute`s, so both should reproduce.
+///
+/// ### Reopened (2.14.1)
+///
+/// With the default `autoHideOnModal: true`, a button the dialog box doesn't
+/// cover stays mounted under the barrier (the right button on iPhone 17 Pro
+/// with `showCupertinoDialog`). Taps on the barrier over it still reached
+/// the native button: each one set off its press glow, which grows past the
+/// view's bounds, where the barrier doesn't dim it, so a lighter box flashed
+/// around the dimmed button.
+///
+///  * **Bug present:** with a dialog up, tap the barrier over either button:
+///    it glows, with a box around it. With `showCupertinoDialog`, whose
+///    barrier doesn't close it, every tap flashes again.
+///  * **Bug fixed:** the barrier taps change nothing on the buttons. After
+///    *Close*, a tap on a button opens the dialog again. When the dialog
+///    comes up next to the button that opened it, the button's glow fades
+///    as the dialog fades in, with no hard edge where the dialog will be.
+///
+/// Still there: for the first 3 or so frames of the fade, the press of the
+/// tap that opened the dialog is still shrinking back past the button's
+/// bounds, and only the part inside them is dimmed.
 class Issue124ButtonDialogHaloTestPage extends StatefulWidget {
   const Issue124ButtonDialogHaloTestPage({super.key, this.autoCycle = false});
 
