@@ -1,3 +1,19 @@
+## 2.14.2
+
+> Native views no longer react to taps on a modal's barrier over them, so a glass button left on screen under a dialog doesn't glow, or flash a box, when the barrier is tapped (#124).
+
+### Fixed — native views took taps through a modal's barrier (#124)
+- **The bug.** A sheet's or dialog's barrier keeps taps from the Flutter widgets under it, but a native view still got the taps over it. A glass `CNButton` the dialog doesn't cover stays on screen, with the default `autoHideOnModal` too. A tap on the barrier over it set off its press glow, which grows past the button's bounds, where the barrier doesn't dim it, so a lighter box flashed around the dimmed button.
+- **The fix.** While a modal is above its route, every CN widget's native view stops taking touches on iOS, and the barrier gets the taps instead. Nothing in the widget tree changes, so no view is created again. Views inside the modal keep working.
+
+### Fixed — glow under a dialog as it fades in (#124)
+A glass widget's glow is cut where a dialog lies over it. It was cut in the dialog's shape from the dialog's first frame, while the dialog was still clear, so the press glow of the button that opened it ended in a hard edge there. The glow under a dialog now fades as the dialog does. Sheets come in opaque and are cut as before.
+
+### Known limit
+For the first few frames of a dialog's fade, the press of the tap that opened it is still shrinking back past the button's bounds, and the barrier dims only the part inside them, about 50 ms.
+
+Thanks to @LucasLau00 for reopening #124 with a precise report and video.
+
 ## 2.14.1
 
 > Flutter content painted after a native view no longer disappears while a page slides in or out over a page with two or more live native views, or while you swipe back (#205). The same fix keeps content between native views painted in sheets and dialogs that hold more than one.
