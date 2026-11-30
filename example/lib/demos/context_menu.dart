@@ -12,6 +12,10 @@ import 'package:flutter/foundation.dart';
 /// item, a disabled one, a destructive one, dividers, a nested submenu and an
 /// inline section. Every choice is logged with its path.
 ///
+/// On iOS the three thumbnails under "Preview" use `previewBuilder`: a long
+/// press lifts the thumbnail, which turns into a large picture card, as
+/// Photos does.
+///
 /// The last card is a `CNPopupGesture`, which on macOS now opens the native
 /// menu on a secondary click too (its long press keeps its own menu).
 class ContextMenuDemoPage extends StatefulWidget {
@@ -280,6 +284,35 @@ class _ContextMenuDemoPageState extends State<ContextMenuDemoPage> {
                   ),
                 ),
               ),
+            if (!isMac) ...[
+              const SizedBox(height: 14),
+              const Text(
+                'PREVIEW',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: CupertinoColors.secondaryLabel,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  for (var i = 0; i < _thumbs.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 10),
+                    CNContextMenu(
+                      items: _rowItems,
+                      showsPreview: true,
+                      previewCornerRadius: 12,
+                      // The thumbnail turns into a large card.
+                      previewBuilder: (_) => _PictureCard(_thumbs[i], i + 1),
+                      onSelected: (path) => _record(
+                        'picture ${i + 1} ${_describe(_rowItems, path)}',
+                      ),
+                      child: _Thumbnail(_thumbs[i]),
+                    ),
+                  ],
+                ],
+              ),
+            ],
             const SizedBox(height: 20),
             CNPopupGesture(
               enableHapticFeedback: false,
@@ -312,6 +345,88 @@ class _ContextMenuDemoPageState extends State<ContextMenuDemoPage> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The colours of the three pictures under "Preview".
+const List<List<Color>> _thumbs = [
+  [Color(0xFFFF9500), Color(0xFFFF2D55)],
+  [Color(0xFF34C759), Color(0xFF30B0C7)],
+  [Color(0xFF5856D6), Color(0xFFAF52DE)],
+];
+
+/// A small square of a picture.
+class _Thumbnail extends StatelessWidget {
+  const _Thumbnail(this.colors);
+
+  final List<Color> colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 72,
+      height: 72,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: colors),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      // A Flutter icon: the lifted pictures can't show native views.
+      child: const Icon(
+        CupertinoIcons.photo,
+        size: 26,
+        color: CupertinoColors.white,
+      ),
+    );
+  }
+}
+
+/// The whole picture, lifted from its thumbnail by a long press.
+class _PictureCard extends StatelessWidget {
+  const _PictureCard(this.colors, this.number);
+
+  final List<Color> colors;
+  final int number;
+
+  @override
+  Widget build(BuildContext context) {
+    return AspectRatio(
+      aspectRatio: 4 / 3,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: colors,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                CupertinoIcons.photo,
+                size: 34,
+                color: CupertinoColors.white,
+              ),
+              const Spacer(),
+              Text(
+                'Picture $number',
+                style: const TextStyle(
+                  color: CupertinoColors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Text(
+                '4032 × 3024 · 2.4 MB',
+                style: TextStyle(color: CupertinoColors.white, fontSize: 15),
+              ),
+            ],
+          ),
         ),
       ),
     );
