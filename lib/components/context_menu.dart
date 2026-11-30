@@ -1,8 +1,11 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -73,6 +76,8 @@ class CNContextMenu extends StatefulWidget {
     this.enableHapticFeedback = true,
     this.showsPreview = false,
     this.previewCornerRadius = 12,
+    this.previewBuilder,
+    this.previewSize,
   });
 
   /// Entries of the menu: items, dividers and submenus.
@@ -109,6 +114,26 @@ class CNContextMenu extends StatefulWidget {
   /// is on. Match the child's own corners, e.g. 12 for a card.
   final double previewCornerRadius;
 
+  /// iOS, with [showsPreview]: builds the widget the long press lifts in
+  /// place of [child], as Photos lifts the whole photo from a square
+  /// thumbnail (#209). The child rises, turns into this widget above the
+  /// blurred screen, and turns back into the child when the menu closes.
+  /// Null (the default) lifts [child] itself.
+  ///
+  /// The widget is built in this widget's context, so it sees the same
+  /// theme and inherited state as [child], with no safe-area padding or
+  /// keyboard insets, as it floats clear of the screen's edges. It is built
+  /// off screen when a finger goes down, laid out at [previewSize], and
+  /// shown as a picture: it doesn't take taps, and it is drawn again if it
+  /// repaints while the menu is up (an image it shows comes in). Native
+  /// views inside it, such as other CN widgets, are not in the picture.
+  final WidgetBuilder? previewBuilder;
+
+  /// The size of the [previewBuilder] widget, in logical pixels. Null lays
+  /// it out at its own size, no wider than the screen less 16 on each side
+  /// and no taller than two thirds of the screen.
+  final Size? previewSize;
+
   @override
   State<CNContextMenu> createState() => CNContextMenuState();
 }
@@ -124,6 +149,17 @@ class CNContextMenuState extends State<CNContextMenu> {
   MethodChannel? _previewChannel;
   bool? _lastIsDark;
 
+  /// The `previewBuilder` widget, built off screen in the overlay from when a
+  /// finger goes down until the menu closes (#209).
+  final OverlayPortalController _detailPortal = OverlayPortalController();
+  final GlobalKey _detailKey = GlobalKey();
+  bool _detailSending = false;
+  bool _detailRepainted = false;
+  bool _detailFramePending = false;
+
+  /// Takes the off-screen widget down when a press didn't open the menu.
+  Timer? _detailTimeout;
+
   bool get _wantsPreview =>
       widget.showsPreview &&
       !kIsWeb &&
@@ -135,6 +171,13 @@ class CNContextMenuState extends State<CNContextMenu> {
     final channel = _previewChannel;
     if (channel == null) return;
     if (!identical(oldWidget.items, widget.items)) _sendMenu();
+    if ((oldWidget.previewBuilder == null) != (widget.previewBuilder == null)) {
+      channel
+          .invokeMethod<void>('setUsesDetailPreview', {
+            'enabled': widget.previewBuilder != null,
+          })
+          .catchError((_) {});
+    }
     if (oldWidget.previewCornerRadius != widget.previewCornerRadius) {
       channel
           .invokeMethod<void>('setCornerRadius', {
@@ -163,7 +206,10 @@ class CNContextMenuState extends State<CNContextMenu> {
     _previewChannel = channel;
     _lastIsDark = ThemeHelper.isDark(context);
     channel.setMethodCallHandler((call) async {
-      if (call.method == 'selected' && mounted && widget.enabled) {
+      if (!mounted) return null;
+      if (call.method == 'opened') _detailTimeout?.cancel();
+      if (call.method == 'closed') _hideDetail();
+      if (call.method == 'selected' && widget.enabled) {
         final path = (call.arguments as Map?)?['path'] as List?;
         if (path != null && path.isNotEmpty) {
           widget.onSelected(
@@ -211,6 +257,81 @@ class CNContextMenuState extends State<CNContextMenu> {
     }
   }
 
+  /// Builds the `previewBuilder` widget off screen when a finger goes down,
+  /// so its picture is on the native side before the long press opens the
+  /// menu (#209).
+  void _showDetail() {
+    if (widget.previewBuilder == null ||
+        _previewChannel == null ||
+        Overlay.maybeOf(context) == null) {
+      return;
+    }
+    _detailTimeout?.cancel();
+    // Up if the press opens the menu; down if it doesn't.
+    _detailTimeout = Timer(const Duration(seconds: 2), _hideDetail);
+    if (_detailPortal.isShowing) {
+      _onDetailPainted();
+    } else {
+      _detailPortal.show();
+    }
+  }
+
+  void _hideDetail() {
+    _detailTimeout?.cancel();
+    _detailTimeout = null;
+    _detailRepainted = false;
+    if (_detailPortal.isShowing) _detailPortal.hide();
+  }
+
+  /// The off-screen widget painted: draw it once that frame is done.
+  void _onDetailPainted() {
+    if (_detailFramePending) return;
+    _detailFramePending = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _detailFramePending = false;
+      _sendDetail();
+    });
+  }
+
+  Future<void> _sendDetail() async {
+    if (_detailSending) {
+      _detailRepainted = true;
+      return;
+    }
+    final channel = _previewChannel;
+    final boundary = _detailKey.currentContext?.findRenderObject();
+    if (!mounted ||
+        channel == null ||
+        boundary is! RenderRepaintBoundary ||
+        !boundary.hasSize ||
+        !boundary.attached) {
+      return;
+    }
+    _detailSending = true;
+    try {
+      final size = boundary.size;
+      final ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 3.0;
+      final image = await boundary.toImage(pixelRatio: ratio);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (data != null && identical(channel, _previewChannel)) {
+        await channel.invokeMethod<void>('setDetailPreview', {
+          'png': data.buffer.asUint8List(),
+          'width': size.width,
+          'height': size.height,
+        });
+      }
+    } catch (_) {
+      // Not painted yet, or the view is gone: the child lifts this time.
+    } finally {
+      _detailSending = false;
+      if (_detailRepainted && _detailPortal.isShowing) {
+        _detailRepainted = false;
+        _onDetailPainted();
+      }
+    }
+  }
+
   /// Opens the menu at [globalPosition], or at the centre of the child when
   /// null. Does nothing while the menu is already open.
   Future<void> showMenu({Offset? globalPosition}) async {
@@ -236,6 +357,7 @@ class CNContextMenuState extends State<CNContextMenu> {
   void dispose() {
     // A menu left open by a region that is gone could only report to no one.
     if (_showing) dismissNativeContextMenu();
+    _detailTimeout?.cancel();
     super.dispose();
   }
 
@@ -302,7 +424,7 @@ class CNContextMenuState extends State<CNContextMenu> {
   /// The child under the native view whose context menu interaction lifts
   /// its preview (#138).
   Widget _withPreviewView(BuildContext context) {
-    return _ChildFirstHitStack(
+    final stack = _ChildFirstHitStack(
       children: [
         RepaintBoundary(key: _previewKey, child: widget.child),
         Positioned.fill(
@@ -315,14 +437,18 @@ class CNContextMenuState extends State<CNContextMenu> {
               creationParams: <String, Object?>{
                 'cornerRadius': widget.previewCornerRadius,
                 'isDark': ThemeHelper.isDark(context),
+                'usesDetailPreview': widget.previewBuilder != null,
               },
               creationParamsCodec: const StandardMessageCodec(),
               onPlatformViewCreated: _onPreviewViewCreated,
               gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
                 Factory<LongPressGestureRecognizer>(
-                  () =>
-                      LongPressGestureRecognizer(debugOwner: this)
-                        ..onLongPressDown = (_) => _sendPreview(),
+                  () => LongPressGestureRecognizer(debugOwner: this)
+                    ..onLongPressDown = (_) {
+                      _sendPreview();
+                      _showDetail();
+                    }
+                    ..onLongPressCancel = _hideDetail,
                 ),
               },
             ),
@@ -330,6 +456,101 @@ class CNContextMenuState extends State<CNContextMenu> {
         ),
       ],
     );
+    // Always there, shown only with a builder: adding or removing the
+    // builder doesn't move the native view in the tree, which would create
+    // it again.
+    return OverlayPortal(
+      controller: _detailPortal,
+      overlayChildBuilder: _buildDetail,
+      child: stack,
+    );
+  }
+
+  /// The `previewBuilder` widget, laid out off screen to be drawn (#209).
+  Widget _buildDetail(BuildContext context) {
+    final builder = widget.previewBuilder;
+    if (builder == null) return const SizedBox.shrink();
+    final screen = MediaQuery.sizeOf(context);
+    final size = widget.previewSize;
+    // A preview floats above the screen, clear of its edges and the
+    // keyboard, as UIKit's preview platter does: no safe area, so a scroll
+    // view inside isn't padded by the status bar.
+    final data = MediaQuery.of(context)
+        .removePadding(
+          removeLeft: true,
+          removeTop: true,
+          removeRight: true,
+          removeBottom: true,
+        )
+        .removeViewInsets(
+          removeLeft: true,
+          removeTop: true,
+          removeRight: true,
+          removeBottom: true,
+        );
+    Widget preview = MediaQuery(
+      data: data,
+      child: Builder(builder: builder),
+    );
+    preview = size != null
+        ? SizedBox.fromSize(size: size, child: preview)
+        : ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: math.max(0, screen.width - 32),
+              maxHeight: screen.height * 2 / 3,
+            ),
+            child: preview,
+          );
+    return Positioned(
+      // Past the right edge of the screen: drawn to a picture, never seen.
+      left: screen.width + 64,
+      top: 0,
+      child: IgnorePointer(
+        child: ExcludeSemantics(
+          child: _PaintNotifyingBoundary(
+            key: _detailKey,
+            onPaint: _onDetailPainted,
+            child: preview,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A [RepaintBoundary] that reports each time it paints, so the off-screen
+/// preview is drawn again when it changes (#209).
+class _PaintNotifyingBoundary extends SingleChildRenderObjectWidget {
+  const _PaintNotifyingBoundary({
+    super.key,
+    required this.onPaint,
+    super.child,
+  });
+
+  final VoidCallback onPaint;
+
+  @override
+  RenderRepaintBoundary createRenderObject(BuildContext context) =>
+      _RenderPaintNotifyingBoundary(onPaint);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderPaintNotifyingBoundary renderObject,
+  ) {
+    renderObject.onPaint = onPaint;
+  }
+}
+
+class _RenderPaintNotifyingBoundary extends RenderRepaintBoundary {
+  _RenderPaintNotifyingBoundary(this.onPaint);
+
+  VoidCallback onPaint;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    onPaint();
   }
 }
 
@@ -342,8 +563,13 @@ class CNContextMenuState extends State<CNContextMenu> {
 /// tap never reached the child. Hit first, the child's recognizers join the
 /// arena first and win a tap, while the native view's long press still wins
 /// a long press.
+///
+/// It passes its own constraints on to the child, so the child is laid out
+/// as it is without a preview: a stack's default loose constraints let a
+/// child in an `Expanded` or a tight `SizedBox` shrink to its content.
 class _ChildFirstHitStack extends Stack {
-  const _ChildFirstHitStack({required super.children});
+  const _ChildFirstHitStack({required super.children})
+    : super(fit: StackFit.passthrough);
 
   @override
   RenderStack createRenderObject(BuildContext context) {

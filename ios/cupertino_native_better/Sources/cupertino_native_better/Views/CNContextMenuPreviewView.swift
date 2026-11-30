@@ -11,9 +11,16 @@ import UIKit
 /// hands the touch over once its long-press recognizer on this view wins,
 /// so a tap still reaches the child under it.
 ///
+/// With `previewBuilder` (#209) the child lifts, then turns into a different
+/// view, as Photos turns a square thumbnail into the whole photo: the
+/// configuration's `previewProvider` gives a controller showing a picture of
+/// the widget the builder returned, at that widget's size.
+///
 /// Channel `CNContextMenuPreview_<id>`:
 /// - Dart → native: `setMenu {menu}` (encoded by `encodePopupMenuEntries`),
 ///   `setPreview {png}` (the child, drawn when the finger goes down),
+///   `setDetailPreview {png, width, height}` (the builder's widget, drawn
+///   off screen when the finger goes down), `setUsesDetailPreview {enabled}`,
 ///   `setBrightness {isDark}`, `setCornerRadius {radius}`.
 /// - native → Dart: `selected {path}`, `opened`, `closed`.
 final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIContextMenuInteractionDelegate {
@@ -24,6 +31,14 @@ final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIC
   private let previewImage = UIImageView()
   private var menuLevel: PopupMenuLevel?
   private var cornerRadius: CGFloat = 12
+  /// Whether the menu lifts the `previewBuilder` widget (#209).
+  private var usesDetailPreview = false
+  /// The picture of the `previewBuilder` widget for this press, and its
+  /// size in points. Cleared when the menu closes, so a later press never
+  /// shows an old picture.
+  private var detailImage: UIImage?
+  private var detailSize: CGSize = .zero
+  private weak var detailController: CNContextMenuDetailPreviewController?
 
   init(frame: CGRect, viewId: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(name: "CNContextMenuPreview_\(viewId)", binaryMessenger: messenger)
@@ -32,6 +47,7 @@ final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIC
     let dict = args as? [String: Any] ?? [:]
     if let r = dict["cornerRadius"] as? NSNumber { cornerRadius = CGFloat(r.doubleValue) }
     if let isDark = dict["isDark"] as? Bool { container.overrideUserInterfaceStyle = isDark ? .dark : .light }
+    usesDetailPreview = dict["usesDetailPreview"] as? Bool ?? false
 
     container.backgroundColor = .clear
     // The child under it is what VoiceOver reads.
@@ -61,6 +77,25 @@ final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIC
           } ?? image
         }
         result(nil)
+      case "setDetailPreview":
+        if let data = args?["png"] as? FlutterStandardTypedData, let image = UIImage(data: data.data),
+           let width = (args?["width"] as? NSNumber)?.doubleValue,
+           let height = (args?["height"] as? NSNumber)?.doubleValue,
+           width > 0, height > 0 {
+          let scale = image.size.width / CGFloat(width)
+          let sized = image.cgImage.map {
+            UIImage(cgImage: $0, scale: max(scale, 1), orientation: .up)
+          } ?? image
+          self.detailImage = sized
+          self.detailSize = CGSize(width: width, height: height)
+          // Drawn again while the menu is up (an image it shows came in).
+          self.detailController?.show(sized, size: self.detailSize)
+        }
+        result(nil)
+      case "setUsesDetailPreview":
+        self.usesDetailPreview = args?["enabled"] as? Bool ?? false
+        if !self.usesDetailPreview { self.detailImage = nil }
+        result(nil)
       case "setCornerRadius":
         if let r = args?["radius"] as? NSNumber { self.cornerRadius = CGFloat(r.doubleValue) }
         result(nil)
@@ -89,12 +124,26 @@ final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIC
   ) -> UIContextMenuConfiguration? {
     guard let level = menuLevel else { return nil }
     let scale = container.window?.screen.scale ?? UIScreen.main.scale
-    return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+    // UIKit asks for the controller as the menu comes up, well after this
+    // (the picture is drawn when the finger goes down); with no picture by
+    // then it gets nil, and the child itself lifts.
+    let provider: UIContextMenuContentPreviewProvider? =
+      usesDetailPreview ? { [weak self] in self?.makeDetailController() } : nil
+    return UIContextMenuConfiguration(identifier: nil, previewProvider: provider) { [weak self] _ in
       let children = PopupMenuBuilder.elements(level: level, iconScale: scale) { path in
         self?.channel.invokeMethod("selected", arguments: ["path": path])
       }
       return UIMenu(title: "", children: children)
     }
+  }
+
+  private func makeDetailController() -> UIViewController? {
+    guard let image = detailImage else { return nil }
+    let controller = CNContextMenuDetailPreviewController(cornerRadius: cornerRadius)
+    controller.overrideUserInterfaceStyle = container.overrideUserInterfaceStyle
+    controller.show(image, size: detailSize)
+    detailController = controller
+    return controller
   }
 
   private func targetedPreview() -> UITargetedPreview? {
@@ -135,9 +184,44 @@ final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIC
   ) {
     let done = { [weak self] in
       self?.previewImage.alpha = 0
+      self?.detailImage = nil
       self?.channel.invokeMethod("closed", arguments: nil)
     }
     if let animator { animator.addCompletion(done) } else { done() }
+  }
+}
+
+/// The `previewProvider` controller for `previewBuilder` (#209): a picture
+/// of the builder's widget at its size.
+final class CNContextMenuDetailPreviewController: UIViewController {
+  private let imageView = UIImageView()
+  private let cornerRadius: CGFloat
+
+  init(cornerRadius: CGFloat) {
+    self.cornerRadius = cornerRadius
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+  override func loadView() {
+    let root = UIView()
+    root.backgroundColor = .clear
+    root.layer.cornerRadius = cornerRadius
+    root.layer.cornerCurve = .continuous
+    root.clipsToBounds = true
+    imageView.contentMode = .scaleAspectFill
+    imageView.frame = root.bounds
+    imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    root.addSubview(imageView)
+    view = root
+  }
+
+  func show(_ image: UIImage, size: CGSize) {
+    loadViewIfNeeded()
+    imageView.image = image
+    preferredContentSize = size
   }
 }
 
