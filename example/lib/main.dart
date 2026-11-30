@@ -98,6 +98,7 @@ import 'demos/issue199_scroll_edge_appearance_test.dart';
 import 'demos/issue201_glass_group_spacing_test.dart';
 import 'demos/issue205_opaque_route_slice_test.dart';
 import 'demos/issue209_context_menu_preview_builder_test.dart';
+import 'demos/issue211_cupertino_ui_theme_test.dart';
 import 'demos/issue192_search_bar_sheet_paint_test.dart';
 import 'demos/issue151_thumbless_slider_seek_test.dart';
 import 'demos/issue153_button_label_color_light_dark_test.dart';
@@ -1740,6 +1741,21 @@ class HomePage extends StatelessWidget {
                       CupertinoPageRoute(
                         builder: (_) =>
                             const Issue205OpaqueRouteSliceTestPage(),
+                      ),
+                    );
+                  },
+                ),
+                CupertinoListTile(
+                  title: Text('#211: cupertino_ui theme'),
+                  leading: CNIcon(
+                    symbol: CNSymbol('paintpalette', color: accentColor),
+                  ),
+                  trailing: CupertinoListTileChevron(),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      CupertinoPageRoute(
+                        builder: (_) =>
+                            const Issue211CupertinoUiThemeTestPage(),
                       ),
                     );
                   },
