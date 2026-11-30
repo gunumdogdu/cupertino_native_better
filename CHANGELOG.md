@@ -1,3 +1,17 @@
+## 2.14.1
+
+> Flutter content painted after a native view no longer disappears while a page slides in or out over a page with two or more live native views, or while you swipe back (#205). The same fix keeps content between native views painted in sheets and dialogs that hold more than one.
+
+### Fixed — content missing during a push, a pop or a back swipe (#205)
+- **The bug.** A `CupertinoPageRoute` or `MaterialPageRoute` shows the page under it while it slides in or out. When that page kept two or more native views live (a `CNTabBar` with `autoHideOnPageTransition: false` and a `CNPopupMenuButton` with `autoHideOnModal: false`, say), the Flutter content the new page painted after one of its own native views wasn't painted for the whole transition. In an app this looked like a blink on every push and pop. It's the engine behaviour behind #192. `CNSliceBridge` already handled it in sheets and dialogs but stayed off in opaque routes.
+- **The fix.** A native view in an opaque route now bridges while its route, or the route over it, is moving: during a push, a pop, and a back swipe while your finger is down. At rest nothing changes.
+- **Cost.** While bridging, the engine draws one extra overlay per native view on the moving page, only for the length of the transition.
+
+### Fixed — content between native views in a sheet or dialog (#205)
+Since 2.12.0, a sheet or dialog over two or more live native views kept the content after its **last** native view painted, but content after an earlier one could still be missing, even at rest. The draw the bridge places after each native view is painted while the sheet is still below the screen, and then moves with the sheet without being painted again. It now reaches far enough past the screen to cover it wherever the sheet or page moves.
+
+Thanks to @Ashhad08 for the report and PR #206. It ships with one change: the draw after each native view reaches two screen lengths past the screen. Without that, a pushed page with more than one native view still lost content during the push.
+
 ## 2.14.0
 
 > `CNScrollEdgeEffect.onAppearanceChanged` reports the band's light or dark appearance, so Flutter content in the band can match it (#199). An explicit `CNGlassButtonGroup.spacingForGlass` below `spacing` now keeps the buttons apart, and a change of `axis`, `spacing` or `spacingForGlass` reaches a group that is already up (#201). A `CNGlassButtonGroup` in the window's right safe-area inset stays centred in its frame (#198).
