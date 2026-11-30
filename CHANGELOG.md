@@ -1,3 +1,20 @@
+## 2.16.0
+
+> The widgets follow the theme of an app built on `cupertino_ui` or `material_ui`, as well as one built on Flutter's own `cupertino.dart` and `material.dart` (#211). Their fallbacks no longer throw in such an app, and `CNPopupGesture` no longer throws in a `CupertinoApp`.
+
+### Fixed — the theme of an app built on `cupertino_ui` or `material_ui` (#211)
+- **The bug.** Since Flutter 3.47, an app can build on the `cupertino_ui` and `material_ui` packages instead of Flutter's own libraries, which Flutter 3.50 deprecates. From `cupertino_ui` 0.0.2 on, the two have separate copies of `CupertinoTheme`, so a theme set through one isn't found through the other. The widgets read only Flutter's, so in such an app they were light with system blue, whatever the app's brightness and tint.
+- **The fix.** The widgets read the nearest Cupertino theme from either library: the brightness and tint they send to their native views, the colors they resolve, and Material's theme for the Material fallback of `CNButton`. A theme of the other kind set lower in the tree wins, as a nested theme does. A dynamic color from one library in a theme from the other is resolved too: Flutter's `CupertinoColors.systemRed` in a `cupertino_ui` dark theme gives the dark red.
+- **No new minimum.** The package now depends on `cupertino_ui: '>=0.0.1 <2.0.0'`. Below Flutter 3.44 pub picks 0.0.1, which re-exports Flutter's library, so nothing changes there. Apps built on Flutter's libraries behave as before.
+
+### Fixed — fallbacks threw in an app built on `cupertino_ui`
+Off Apple platforms and below iOS&nbsp;26, the widgets fall back to Flutter's own Cupertino widgets. A `CupertinoTabBar`, `CupertinoDatePicker`, `CupertinoAlertDialog` or the colour well's sheet looks up Flutter's `CupertinoLocalizations`, which an app built on `cupertino_ui` doesn't register, so they threw. The fallbacks and the sheets they open now get the app's theme, and the default English localizations when the app has none of Flutter's. For localized labels there, add `GlobalCupertinoLocalizations.delegate` from `flutter_localizations` to the app's `localizationsDelegates`.
+
+### Fixed — `CNPopupGesture` threw in a `CupertinoApp`
+A long press looked up Material localizations for the barrier's label, which no `CupertinoApp` has, so the menu didn't open and a "No MaterialLocalizations found" error was thrown. It now falls back to the Cupertino label.
+
+Thanks to @EssamGT for finding the theme gap and for PR #211.
+
 ## 2.15.0
 
 > `CNContextMenu.previewBuilder` lifts a different widget than the child, as Photos lifts the whole photo from a square thumbnail (#209). A child under `showsPreview` now gets the same constraints as without it.
