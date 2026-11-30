@@ -1,3 +1,19 @@
+## 2.15.0
+
+> `CNContextMenu.previewBuilder` lifts a different widget than the child, as Photos lifts the whole photo from a square thumbnail (#209). A child under `showsPreview` now gets the same constraints as without it.
+
+### Added — `CNContextMenu.previewBuilder` and `previewSize` (#209)
+- **What it does.** With `showsPreview: true` on iOS, a long press lifts the child, which then turns into the widget `previewBuilder` returns, above the blurred screen. It turns back into the child when the menu closes. This is UIKit's own preview controller (`UIContextMenuConfiguration.previewProvider`), the same morph as Photos and Messages.
+- **Corners.** `previewCornerRadius` applies to the new widget too. Tested from 4 to 28 pt; the system doesn't round it further.
+- **Size.** `previewSize` sets the widget's size. Without it, the widget takes its own size, no wider than the screen less 16 on each side and no taller than two thirds of the screen.
+- **How it's built.** It is built in the menu's context, so it sees the same theme and inherited state as the child, with no safe-area padding or keyboard insets: a `GridView` or `ListView` inside isn't pushed down by the status bar. It is built off screen when a finger goes down and sent as a picture. If it repaints while the menu is up, for example when an image it shows comes in, the picture is sent again. It doesn't take taps, and native views inside it, such as other CN widgets, aren't in the picture.
+- **Default.** Null, so the child itself lifts, as before. iOS only: macOS menus have no preview.
+
+### Fixed — the child under `showsPreview` was laid out loosely
+With `showsPreview: true` the child sat in a `Stack`, whose loose constraints let it shrink to its content: a card in an `Expanded`, or in a `SizedBox` with a set size, could come out only as wide as its text. The child now gets the same constraints as without a preview.
+
+Thanks to @MarnoDev for the request and the clear spec in #209.
+
 ## 2.14.2
 
 > Native views no longer react to taps on a modal's barrier over them, so a glass button left on screen under a dialog doesn't glow, or flash a box, when the barrier is tapped (#124).

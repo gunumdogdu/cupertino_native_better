@@ -107,7 +107,7 @@
 
 ```yaml
 dependencies:
-  cupertino_native_better: ^2.14.2
+  cupertino_native_better: ^2.15.0
 ```
 
 The deployment targets are iOS&nbsp;15.0 and macOS&nbsp;12.0. Liquid Glass needs iOS&nbsp;26 or macOS&nbsp;26. Below iOS&nbsp;26 the widgets fall back to Cupertino widgets; on macOS they stay AppKit controls on every version. See [Platform Fallbacks](#platform-fallbacks).
@@ -543,6 +543,24 @@ when the menu closes (2.5). It lays a clear native view with a
 `UIContextMenuInteraction` over the child (a tap still reaches the child), so
 each such region is a platform view; `previewCornerRadius` matches the child's
 corners.
+
+To lift a different widget than the child, as Photos lifts the whole photo
+from a square thumbnail, pass `previewBuilder` (2.15). The child rises, then
+turns into that widget, at `previewSize` or its own size:
+
+```dart
+CNContextMenu(
+  items: const [CNPopupMenuItem(label: 'Open')],
+  onSelected: (path) {},
+  showsPreview: true,
+  previewCornerRadius: 16,
+  previewBuilder: (context) => const ActivityDetailCard(),
+  child: const ActivityTile(),
+)
+```
+
+The widget is built in the menu's context and shown as a picture, so native
+views inside it (other CN widgets) aren't drawn in it.
 
 The child keeps its own gestures, so a button inside it still takes taps. On iOS, without `showsPreview`, the menu opens as a button's menu does, from the point you pressed, without a lifted preview of the child. Below iOS&nbsp;17.4, and on Android and the web, the menu is a `CupertinoActionSheet`. To open it from code, give it a `GlobalKey<CNContextMenuState>` and call `showMenu()`.
 
@@ -2086,7 +2104,7 @@ addTearDown(PlatformVersion.reset);
    cupertino_native_plus: ^x.x.x
 
    # After
-   cupertino_native_better: ^2.14.2
+   cupertino_native_better: ^2.15.0
    ```
 
 2. Update imports:
