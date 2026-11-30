@@ -33,10 +33,11 @@ import 'package:flutter/widgets.dart';
 /// the route's last native view; content between two native views inside
 /// such a clip relies on the clipped draw.
 ///
-/// It draws only on iOS, in a modal route that shows the page under it (not
-/// [ModalRoute.opaque]), and while at least two native views of this
-/// package are live in other routes: with one, there is no span to fall
-/// into.
+/// It draws only on iOS, in a modal route that shows the page under it: one
+/// that isn't [ModalRoute.opaque], or an opaque one while it or the route
+/// over it slides in or out (#205). And only while at least two native views
+/// of this package are live in other routes: with one, there is no span to
+/// fall into.
 class CNSliceBridge extends StatefulWidget {
   /// Wraps the native view [child].
   const CNSliceBridge({super.key, required this.child});
@@ -77,8 +78,30 @@ class CNSliceBridge extends StatefulWidget {
 class _CNSliceBridgeState extends State<CNSliceBridge> {
   ModalRoute<dynamic>? _route;
 
-  /// Set on the first build when the view is in a modal route that shows
-  /// the page under it, with an overlay to draw in.
+  /// The route's own animations: while either runs, an opaque route shows
+  /// the page under it too (a push, a pop, a back swipe, or a route being
+  /// pushed over this one), so the bridge is needed there as well.
+  Animation<double>? _animation;
+  Animation<double>? _secondaryAnimation;
+
+  void _watchAnimations(ModalRoute<dynamic>? route) {
+    _animation?.removeStatusListener(_onRouteAnimationStatus);
+    _secondaryAnimation?.removeStatusListener(_onRouteAnimationStatus);
+    _animation = route?.animation?..addStatusListener(_onRouteAnimationStatus);
+    _secondaryAnimation = route?.secondaryAnimation
+      ?..addStatusListener(_onRouteAnimationStatus);
+  }
+
+  void _onRouteAnimationStatus(AnimationStatus _) {
+    if (mounted) setState(() {});
+  }
+
+  bool get _routeInTransition =>
+      (_animation?.isAnimating ?? false) ||
+      (_secondaryAnimation?.isAnimating ?? false);
+
+  /// Set on the first build when the view is in a route with an overlay to
+  /// draw in. It draws only while the view bridges.
   OverlayPortalController? _portal;
   bool _portalDecided = false;
 
@@ -94,6 +117,7 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
     final route = ModalRoute.of(context);
     if (!CNSliceBridge._live.containsKey(this) || route != _route) {
       _route = route;
+      _watchAnimations(route);
       CNSliceBridge._live[this] = route;
       CNSliceBridge._changed();
     }
@@ -101,9 +125,11 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
       // Decided once: adding or removing the portal later would create the
       // native view again.
       _portalDecided = true;
+      // In an opaque route too: it shows the page under it while it slides
+      // in or out, or while a route slides in over it (#205). The portal
+      // draws only while the view bridges.
       if (defaultTargetPlatform == TargetPlatform.iOS &&
           route != null &&
-          !route.opaque &&
           Overlay.maybeOf(context) != null) {
         _portal = OverlayPortalController()..show();
       }
@@ -112,6 +138,7 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
 
   @override
   void dispose() {
+    _watchAnimations(null);
     CNSliceBridge._changes.removeListener(_onChanged);
     CNSliceBridge._live.remove(this);
     CNSliceBridge._changed();
@@ -125,7 +152,7 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
   bool get _bridges {
     if (defaultTargetPlatform != TargetPlatform.iOS) return false;
     final route = _route;
-    if (route == null || route.opaque) return false;
+    if (route == null || (route.opaque && !_routeInTransition)) return false;
     var below = 0;
     for (final other in CNSliceBridge._live.values) {
       if (other != route && ++below >= 2) return true;

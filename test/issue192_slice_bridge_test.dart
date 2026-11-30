@@ -130,6 +130,17 @@ void main() {
   final drawsBridge = paints
     ..rect(color: bridgePaint, style: PaintingStyle.stroke);
 
+  /// Every view has an overlay bridge since #205; the ones drawing.
+  int overlayDraws(WidgetTester tester) => named('_OverlayBridge')
+      .evaluate()
+      .where(
+        (e) => (drawsBridge as Matcher).matches(
+          e.renderObject,
+          <dynamic, dynamic>{},
+        ),
+      )
+      .length;
+
   testWidgets(
     'a native view in a dialog draws the bridge over two live views below',
     (tester) async {
@@ -143,10 +154,10 @@ void main() {
       final inDialog = named('_SliceBridge', within: find.byKey(dialogKey));
       expect(inDialog, findsOneWidget);
       expect(tester.renderObject(inDialog), drawsBridge);
-      // ...and from the route's overlay, outside every clip.
-      final overlay = named('_OverlayBridge');
-      expect(overlay, findsOneWidget);
-      expect(tester.renderObject(overlay), drawsBridge);
+      // ...and from the route's overlay, outside every clip. The views on
+      // the page have one too since #205, idle while their route is still.
+      expect(named('_OverlayBridge'), findsNWidgets(3));
+      expect(overlayDraws(tester), 1);
 
       // The views on the page draw nothing: their route is opaque.
       for (final element in named('_SliceBridge').evaluate()) {
@@ -168,7 +179,7 @@ void main() {
     await settle(tester);
     final inDialog = named('_SliceBridge', within: find.byKey(dialogKey));
     expect(tester.renderObject(inDialog), isNot(drawsBridge));
-    expect(tester.renderObject(named('_OverlayBridge')), isNot(drawsBridge));
+    expect(overlayDraws(tester), 0);
     await close(tester, navigator);
   }, skip: skip);
 
@@ -197,7 +208,7 @@ void main() {
     final navigator = await pumpPage(tester, count: 2);
     await openDialog(navigator);
     await settle(tester);
-    expect(tester.renderObject(named('_OverlayBridge')), drawsBridge);
+    expect(overlayDraws(tester), 1);
     expect(
       CNTabBarRouteObserver.routeModalRect.value,
       tester.getRect(find.byKey(dialogKey)),
