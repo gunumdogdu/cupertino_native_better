@@ -21,12 +21,13 @@ import '../style/button_style.dart';
 import '../style/glass_effect.dart';
 import '../style/image_placement.dart';
 import '../style/sf_symbol.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/icon_renderer.dart';
 import '../utils/modal_hide_mixin.dart';
+import '../utils/optional_method_call.dart';
 import '../utils/slice_bridge.dart';
 import '../utils/theme_helper.dart';
 import '../utils/version_detector.dart';
-import '../utils/optional_method_call.dart';
 import 'icon.dart';
 
 /// Configuration for CNButton with default values.
@@ -561,11 +562,11 @@ class _CNButtonState extends State<CNButton>
     if (!shouldUseNative) {
       // For non-iOS/macOS, use Material design fallback
       if (!isIOSOrMacOS) {
-        return _buildMaterialFallback(context);
+        return CNCupertinoScope(child: _buildMaterialFallback(context));
       }
 
       // For iOS < 26, use Cupertino widgets
-      return _buildCupertinoFallback(context);
+      return CNCupertinoScope(child: _buildCupertinoFallback(context));
     }
 
     // Priority: imageAsset > customIcon > icon
@@ -1885,15 +1886,20 @@ class _CNButtonState extends State<CNButton>
   }
 
   Color? _getMaterialButtonColor(BuildContext context) {
+    // Flutter's Material theme; under an app built on material_ui or
+    // cupertino_ui, the primary color of that app's theme (#211).
+    final primary = usesCupertinoUiTheme(context)
+        ? ThemeHelper.getPrimaryColor(context)
+        : Theme.of(context).primaryColor;
     switch (widget.config.style) {
       case CNButtonStyle.filled:
       case CNButtonStyle.borderedProminent:
       case CNButtonStyle.prominentGlass:
       case CNButtonStyle.prominentClearGlass:
-        return _effectiveTint ?? Theme.of(context).primaryColor;
+        return _effectiveTint ?? primary;
       case CNButtonStyle.glass:
       case CNButtonStyle.clearGlass:
-        return Theme.of(context).primaryColor.withValues(alpha: 0.1);
+        return primary.withValues(alpha: 0.1);
       default:
         return Colors.transparent;
     }

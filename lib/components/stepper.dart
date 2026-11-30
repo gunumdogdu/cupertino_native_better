@@ -6,10 +6,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import '../channel/params.dart';
-import '../utils/slice_bridge.dart';
-import '../utils/version_detector.dart';
-import '../utils/theme_helper.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/modal_hide_mixin.dart';
+import '../utils/slice_bridge.dart';
+import '../utils/theme_helper.dart';
+import '../utils/version_detector.dart';
 
 /// A Cupertino-native stepper: a − / + control that changes a number by a
 /// fixed [step].
@@ -518,7 +519,7 @@ class _CNFallbackStepperState extends State<_CNFallbackStepper> {
           decoration: BoxDecoration(
             // The held half darkens, as on iOS 18.
             color: _pressed == direction
-                ? CupertinoDynamicColor.resolve(
+                ? resolveCupertinoColor(
                     CupertinoColors.tertiarySystemFill,
                     context,
                   )
@@ -530,7 +531,7 @@ class _CNFallbackStepperState extends State<_CNFallbackStepper> {
           child: Center(
             child: _StepperGlyph(
               plus: direction > 0,
-              color: CupertinoDynamicColor.resolve(glyphColor, context),
+              color: resolveCupertinoColor(glyphColor, context),
             ),
           ),
         ),
@@ -540,14 +541,11 @@ class _CNFallbackStepperState extends State<_CNFallbackStepper> {
 
   @override
   Widget build(BuildContext context) {
-    final background = CupertinoDynamicColor.resolve(
+    final background = resolveCupertinoColor(
       CupertinoColors.tertiarySystemFill,
       context,
     );
-    final divider = CupertinoDynamicColor.resolve(
-      CupertinoColors.separator,
-      context,
-    );
+    final divider = resolveCupertinoColor(CupertinoColors.separator, context);
     final text = _formatStepperValue(widget.value, widget.step);
     final canDecrease = _canStep(-1);
     final canIncrease = _canStep(1);

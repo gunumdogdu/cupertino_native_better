@@ -30,6 +30,10 @@ environment:
   flutter: '>=3.3.0'
 
 dependencies:
+  # 0.0.1 re-exports Flutter's own Cupertino library, so older Flutter
+  # versions keep working; newer versions get cupertino_ui's own copy, whose
+  # theme the widgets read too (lib/utils/cupertino_ui_bridge.dart).
+  cupertino_ui: '>=0.0.1 <2.0.0'
   flutter:
     sdk: flutter
   plugin_platform_interface: ^2.0.2

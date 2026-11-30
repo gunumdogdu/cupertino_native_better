@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../channel/params.dart';
 import '../style/sf_symbol.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/icon_renderer.dart';
 import '../utils/modal_hide_mixin.dart';
 import '../utils/slice_bridge.dart';
@@ -326,7 +327,11 @@ class _CNTabRailState extends State<CNTabRail>
       return SizedBox(width: width, height: height, child: _macSidebar(rail));
     }
     if (!_useNative) {
-      return SizedBox(width: width, height: height, child: _fallback(rail));
+      return SizedBox(
+        width: width,
+        height: height,
+        child: CNCupertinoScope(child: _fallback(rail)),
+      );
     }
     final params = _creationParams;
     if (params == null) return SizedBox(width: width, height: height);
@@ -393,10 +398,8 @@ class _CNTabRailState extends State<CNTabRail>
 
   Widget _fallback(bool rail) {
     final tint = _tint ?? CupertinoColors.activeBlue;
-    final label = CupertinoColors.label.resolveFrom(context);
-    final panel = CupertinoColors.secondarySystemBackground.resolveFrom(
-      context,
-    );
+    final label = CupertinoColors.label.resolveFor(context);
+    final panel = CupertinoColors.secondarySystemBackground.resolveFor(context);
 
     Widget icon(CNTabBarItem item, bool selected, Color color) {
       final asset = selected
@@ -533,7 +536,7 @@ class _FallbackItem extends StatelessWidget {
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 color: selected
                     ? tint
-                    : CupertinoColors.label.resolveFrom(context),
+                    : CupertinoColors.label.resolveFor(context),
               ),
             ),
           ),
@@ -545,7 +548,7 @@ class _FallbackItem extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: CupertinoColors.secondaryLabel.resolveFrom(context),
+                color: CupertinoColors.secondaryLabel.resolveFor(context),
               ),
             ),
         ],

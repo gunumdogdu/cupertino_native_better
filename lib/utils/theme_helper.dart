@@ -1,13 +1,16 @@
-// ignore: deprecated_member_use
-import 'package:flutter/cupertino.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+
+import 'cupertino_ui_bridge.dart';
 
 /// Utility class for accessing theme data with fallback support.
 ///
 /// This class provides methods to access theme properties that work
 /// even when CupertinoApp is not in the widget tree (e.g., when using
 /// MaterialApp with autoroute or other routing solutions).
+///
+/// It reads the theme of an app built on Flutter's own Cupertino and
+/// Material libraries or on `package:cupertino_ui` and `package:material_ui`:
+/// the nearest Cupertino theme wins.
 class ThemeHelper {
   /// Gets the brightness (light/dark mode) from the theme.
   ///
@@ -16,29 +19,15 @@ class ThemeHelper {
   /// CupertinoApp following the system), falls back to the platform
   /// brightness.
   static Brightness getBrightness(BuildContext context) =>
-      CupertinoTheme.brightnessOf(context);
+      cupertinoBrightnessOf(context);
 
   /// Gets the primary/accent color from the theme.
   ///
-  /// Tries to get color from:
-  /// 1. CupertinoTheme primaryColor (if CupertinoApp is present)
-  /// 2. Material Theme primaryColor (if MaterialApp is present)
-  /// 3. System blue (fallback)
-  static Color getPrimaryColor(BuildContext context) {
-    try {
-      final cupertinoTheme = CupertinoTheme.of(context);
-      return cupertinoTheme.primaryColor;
-    } catch (_) {
-      // CupertinoApp not in tree, try Material theme
-      try {
-        final materialTheme = Theme.of(context);
-        return materialTheme.primaryColor;
-      } catch (_) {
-        // No theme found, use system blue as fallback
-        return CupertinoColors.systemBlue;
-      }
-    }
-  }
+  /// The primary color of the nearest Cupertino theme: a `CupertinoApp`'s,
+  /// or under a `MaterialApp` the one Material derives from its color
+  /// scheme. System blue when there is no theme.
+  static Color getPrimaryColor(BuildContext context) =>
+      cupertinoThemeOf(context).primaryColor;
 
   /// Checks if the current theme is dark mode.
   static bool isDark(BuildContext context) {
@@ -51,7 +40,7 @@ class ThemeHelper {
   /// For native modals: a style set when one opens stays until it closes, so
   /// a modal that should follow the system gets none.
   static bool? themeIsDark(BuildContext context) {
-    final brightness = CupertinoTheme.of(context).brightness;
+    final brightness = cupertinoThemeBrightness(context);
     return brightness == null ? null : brightness == Brightness.dark;
   }
 }

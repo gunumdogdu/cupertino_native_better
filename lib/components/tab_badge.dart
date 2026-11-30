@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
+import '../utils/cupertino_ui_bridge.dart';
 
 // The badges the CNTabBar and CNTabRail fallbacks draw for
 // CNTabBarItem.badge. Not exported.
@@ -18,7 +19,7 @@ class TabBadgeDot extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: CupertinoColors.systemRed.resolveFrom(context),
+        color: CupertinoColors.systemRed.resolveFor(context),
         shape: BoxShape.circle,
       ),
     );
@@ -61,7 +62,7 @@ class TabBadge extends StatelessWidget {
         horizontal: text.characters.length > 1 ? padding : 0,
       ),
       decoration: BoxDecoration(
-        color: CupertinoColors.systemRed.resolveFrom(context),
+        color: CupertinoColors.systemRed.resolveFor(context),
         borderRadius: BorderRadius.all(Radius.circular(height / 2)),
       ),
       alignment: Alignment.center,

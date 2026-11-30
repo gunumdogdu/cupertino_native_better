@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../channel/params.dart';
 import '../style/glass_effect.dart';
 import '../style/sf_symbol.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/layout_direction.dart';
 import '../utils/modal_hide_mixin.dart';
 import '../utils/optional_method_call.dart';
@@ -859,7 +860,7 @@ class _CNSearchBarState extends State<CNSearchBar>
 
     // The bar drawn in Flutter follows the ambient Directionality, or the
     // bar's own direction (#173).
-    final fallback = _buildFlutterSearchBar(context);
+    final fallback = CNCupertinoScope(child: _buildFlutterSearchBar(context));
     final direction = widget.textDirection;
     return direction == null
         ? fallback
@@ -1057,12 +1058,12 @@ class _CNSearchBarState extends State<CNSearchBar>
     final effectiveTint = widget.tint ?? CupertinoColors.systemBlue;
     final effectiveBackgroundColor =
         widget.backgroundColor ??
-        CupertinoColors.systemGrey6.resolveFrom(context);
+        CupertinoColors.systemGrey6.resolveFor(context);
     final effectiveTextColor =
-        widget.textColor ?? CupertinoColors.label.resolveFrom(context);
+        widget.textColor ?? CupertinoColors.label.resolveFor(context);
     final effectivePlaceholderColor =
         widget.placeholderColor ??
-        CupertinoColors.placeholderText.resolveFrom(context);
+        CupertinoColors.placeholderText.resolveFor(context);
     final effectiveClearButtonColor =
         _clearButtonColor ?? effectivePlaceholderColor;
     TextStyle labelStyle(Color color) => TextStyle(

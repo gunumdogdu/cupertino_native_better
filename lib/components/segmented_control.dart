@@ -6,12 +6,13 @@ import 'package:flutter/services.dart';
 
 import '../channel/params.dart';
 import '../style/sf_symbol.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/layout_direction.dart';
 import '../utils/modal_hide_mixin.dart';
 import '../utils/optional_method_call.dart';
 import '../utils/slice_bridge.dart';
-import '../utils/version_detector.dart';
 import '../utils/theme_helper.dart';
+import '../utils/version_detector.dart';
 
 /// A Cupertino-native segmented control.
 ///
@@ -208,7 +209,7 @@ class _CNSegmentedControlState extends State<CNSegmentedControl>
           height: widget.height,
           child: CupertinoSegmentedControl<int>(
             // The default, primaryContrastingColor, is white in a dark theme too.
-            unselectedColor: CupertinoColors.systemBackground.resolveFrom(
+            unselectedColor: CupertinoColors.systemBackground.resolveFor(
               context,
             ),
             children: {

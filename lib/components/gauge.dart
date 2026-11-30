@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:flutter/services.dart';
 
 import '../channel/params.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/modal_hide_mixin.dart';
 import '../utils/slice_bridge.dart';
 import '../utils/theme_helper.dart';
@@ -455,7 +456,7 @@ class _CNGaugeState extends State<CNGauge> with ModalHideMixin<CNGauge> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_useNative) return _buildFallback(context);
+    if (!_useNative) return CNCupertinoScope(child: _buildFallback(context));
 
     final size = _size;
     final hidden = maybeHiddenPlaceholder(
@@ -575,17 +576,16 @@ class _CNGaugeState extends State<CNGauge> with ModalHideMixin<CNGauge> {
   /// zones along the range: (colour, from fraction).
   _ZoneColors _zoneColors(BuildContext context) {
     final warning =
-        widget.warningColor ??
-        CupertinoColors.systemYellow.resolveFrom(context);
+        widget.warningColor ?? CupertinoColors.systemYellow.resolveFor(context);
     final critical =
-        widget.criticalColor ?? CupertinoColors.systemRed.resolveFrom(context);
+        widget.criticalColor ?? CupertinoColors.systemRed.resolveFor(context);
     final hasZones =
         widget.warningValue != null || widget.criticalValue != null;
     final normal =
         widget.tint ??
         (hasZones
-            ? CupertinoColors.systemGreen.resolveFrom(context)
-            : CupertinoColors.systemBlue.resolveFrom(context));
+            ? CupertinoColors.systemGreen.resolveFor(context)
+            : CupertinoColors.systemBlue.resolveFor(context));
     final w = widget.warningValue;
     final c = widget.criticalValue;
     final v = _value;
@@ -621,7 +621,7 @@ class _CNGaugeState extends State<CNGauge> with ModalHideMixin<CNGauge> {
     if (!_hasLabels) return gauge;
     final secondary = TextStyle(
       fontSize: 13,
-      color: CupertinoColors.secondaryLabel.resolveFrom(context),
+      color: CupertinoColors.secondaryLabel.resolveFor(context),
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -709,7 +709,7 @@ class _FallbackBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final track = CupertinoColors.systemFill.resolveFrom(context);
+    final track = CupertinoColors.systemFill.resolveFor(context);
     if (style == CNGaugeStyle.linear) {
       return SizedBox(
         height: 10,
@@ -730,7 +730,7 @@ class _FallbackBar extends StatelessWidget {
                   width: 10,
                   height: 10,
                   decoration: BoxDecoration(
-                    color: CupertinoColors.label.resolveFrom(context),
+                    color: CupertinoColors.label.resolveFor(context),
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -784,7 +784,7 @@ class _FallbackRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = CupertinoColors.label.resolveFrom(context);
+    final label = CupertinoColors.label.resolveFor(context);
     return SizedBox.square(
       dimension: 58,
       child: CustomPaint(
@@ -792,7 +792,7 @@ class _FallbackRing extends StatelessWidget {
           fraction: fraction,
           open: style == CNGaugeStyle.circular,
           colors: colors,
-          track: CupertinoColors.systemFill.resolveFrom(context),
+          track: CupertinoColors.systemFill.resolveFor(context),
           marker: label,
         ),
         child: Center(
@@ -890,8 +890,8 @@ class _FallbackRating extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final filled = color ?? CupertinoColors.secondaryLabel.resolveFrom(context);
-    final empty = CupertinoColors.tertiaryLabel.resolveFrom(context);
+    final filled = color ?? CupertinoColors.secondaryLabel.resolveFor(context);
+    final empty = CupertinoColors.tertiaryLabel.resolveFor(context);
     final stars = Row(
       mainAxisSize: MainAxisSize.min,
       children: [

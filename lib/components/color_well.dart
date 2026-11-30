@@ -6,10 +6,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
-import '../utils/slice_bridge.dart';
-import '../utils/version_detector.dart';
-import '../utils/theme_helper.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/modal_hide_mixin.dart';
+import '../utils/slice_bridge.dart';
+import '../utils/theme_helper.dart';
+import '../utils/version_detector.dart';
 
 /// A Cupertino-native colour well: a round swatch of the selected colour that
 /// opens the system colour picker when tapped.
@@ -154,8 +155,7 @@ class _CNColorWellState extends State<CNColorWell>
 
   /// The colour as sent to the native well. A [CupertinoDynamicColor] is
   /// resolved for the current brightness first.
-  int get _colorArgb =>
-      _srgbArgb(CupertinoDynamicColor.maybeResolve(widget.color, context)!);
+  int get _colorArgb => _srgbArgb(resolveCupertinoColor(widget.color, context));
 
   @override
   void dispose() {
@@ -387,7 +387,7 @@ const List<(String, Color)> _kPalette = <(String, Color)>[
 /// The name of the palette colour [argb] is (ignoring opacity), or null.
 String? _paletteName(int argb, BuildContext context) {
   for (final (name, color) in _kPalette) {
-    final resolved = CupertinoDynamicColor.resolve(color, context);
+    final resolved = resolveCupertinoColor(color, context);
     if (_srgbArgb(resolved) & 0xFFFFFF == argb & 0xFFFFFF) return name;
   }
   return null;
@@ -417,18 +417,20 @@ class _CNFallbackColorWell extends StatelessWidget {
   void _open(BuildContext context) {
     showCupertinoModalPopup<void>(
       context: context,
-      builder: (_) => _CNColorPaletteSheet(
-        initial: CupertinoDynamicColor.resolve(color, context),
-        title: title,
-        supportsAlpha: supportsAlpha,
-        onChanged: onChanged,
+      builder: (_) => CNCupertinoScope(
+        child: _CNColorPaletteSheet(
+          initial: resolveCupertinoColor(color, context),
+          title: title,
+          supportsAlpha: supportsAlpha,
+          onChanged: onChanged,
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final resolved = CupertinoDynamicColor.resolve(color, context);
+    final resolved = resolveCupertinoColor(color, context);
     return Semantics(
       button: true,
       enabled: enabled,
@@ -542,12 +544,12 @@ class _CNColorPaletteSheetState extends State<_CNColorPaletteSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final background = CupertinoDynamicColor.resolve(
+    final background = resolveCupertinoColor(
       CupertinoColors.systemGroupedBackground,
       context,
     );
     final selected = _srgbArgb(_color) & 0xFFFFFF;
-    final dismissLabel = CupertinoLocalizations.of(
+    final dismissLabel = cupertinoLocalizationsOf(
       context,
     ).modalBarrierDismissLabel;
 
@@ -569,7 +571,7 @@ class _CNColorPaletteSheetState extends State<_CNColorPaletteSheet> {
                   Expanded(
                     child: Text(
                       widget.title ?? '',
-                      style: CupertinoTheme.of(
+                      style: cupertinoThemeOf(
                         context,
                       ).textTheme.navTitleTextStyle,
                     ),
@@ -607,7 +609,7 @@ class _CNColorPaletteSheetState extends State<_CNColorPaletteSheet> {
                         for (final (name, color) in _kPalette)
                           _swatch(
                             name,
-                            CupertinoDynamicColor.resolve(color, context),
+                            resolveCupertinoColor(color, context),
                             selected,
                           ),
                       ],
@@ -651,7 +653,7 @@ class _CNColorPaletteSheetState extends State<_CNColorPaletteSheet> {
 
   Widget _swatch(String name, Color color, int selected) {
     final isSelected = _srgbArgb(color) & 0xFFFFFF == selected;
-    final ring = CupertinoDynamicColor.resolve(CupertinoColors.label, context);
+    final ring = resolveCupertinoColor(CupertinoColors.label, context);
     return Semantics(
       button: true,
       selected: isSelected,
@@ -674,7 +676,7 @@ class _CNColorPaletteSheetState extends State<_CNColorPaletteSheet> {
               color: color,
               shape: BoxShape.circle,
               border: Border.all(
-                color: CupertinoDynamicColor.resolve(
+                color: resolveCupertinoColor(
                   CupertinoColors.separator,
                   context,
                 ),
@@ -695,11 +697,11 @@ class _CloseGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fill = CupertinoDynamicColor.resolve(
+    final fill = resolveCupertinoColor(
       CupertinoColors.tertiarySystemFill,
       context,
     );
-    final glyph = CupertinoDynamicColor.resolve(
+    final glyph = resolveCupertinoColor(
       CupertinoColors.secondaryLabel,
       context,
     );

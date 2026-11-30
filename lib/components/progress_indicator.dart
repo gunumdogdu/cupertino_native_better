@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../channel/params.dart';
 import '../style/control_size.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/modal_hide_mixin.dart';
 import '../utils/optional_method_call.dart';
 import '../utils/slice_bridge.dart';
@@ -225,7 +226,7 @@ class _CNProgressIndicatorState extends State<CNProgressIndicator>
 
   @override
   Widget build(BuildContext context) {
-    if (!_useNative) return _buildFallback(context);
+    if (!_useNative) return CNCupertinoScope(child: _buildFallback(context));
 
     final determinate = _value != null;
     final Size size = _nativeBar
@@ -326,7 +327,7 @@ class _CupertinoProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final track = CupertinoColors.systemFill.resolveFrom(context);
+    final track = CupertinoColors.systemFill.resolveFor(context);
     final radius = BorderRadius.circular(2);
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: value),

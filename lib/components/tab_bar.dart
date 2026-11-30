@@ -13,18 +13,19 @@ import 'package:flutter/services.dart';
 import '../channel/params.dart';
 import '../style/sf_symbol.dart';
 import '../style/tab_bar_search_item.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/icon_renderer.dart';
+import '../utils/layout_direction.dart';
+import '../utils/modal_geometry.dart';
+import '../utils/optional_method_call.dart';
 import '../utils/platform_view_guard.dart';
 import '../utils/popup_menu_encoder.dart';
 import '../utils/popup_menu_fallback_sheet.dart';
 import '../utils/route_changes.dart';
-import '../utils/version_detector.dart';
-import '../utils/theme_helper.dart';
-import '../utils/optional_method_call.dart';
-import '../utils/layout_direction.dart';
-import '../utils/modal_geometry.dart';
-import '../utils/touch_regions.dart';
 import '../utils/slice_bridge.dart';
+import '../utils/theme_helper.dart';
+import '../utils/touch_regions.dart';
+import '../utils/version_detector.dart';
 import 'icon.dart';
 import 'popup_menu_button.dart';
 import 'tab_badge.dart';
@@ -734,7 +735,7 @@ class _CNTabBarState extends State<CNTabBar> {
         isIOSOrMacOS && PlatformVersion.shouldUseNativeControls;
 
     if (!shouldUseNative) {
-      return _buildFlutterFallback(context);
+      return CNCupertinoScope(child: _buildFlutterFallback(context));
     }
 
     final h = widget.height ?? _intrinsicHeight ?? 50.0;
@@ -752,7 +753,9 @@ class _CNTabBarState extends State<CNTabBar> {
     }
 
     if (_creationParams == null) {
-      return _prepFailed ? _buildFlutterFallback(context) : SizedBox(height: h);
+      return _prepFailed
+          ? CNCupertinoScope(child: _buildFlutterFallback(context))
+          : SizedBox(height: h);
     }
 
     // Issue #31: when a modal/sheet is presented over our route, hide
@@ -1661,8 +1664,8 @@ class _CNTabBarState extends State<CNTabBar> {
       // CupertinoTabBar derives its label style from the theme typography.
       if (widget.labelFontFamily != null) {
         tabBar = CupertinoTheme(
-          data: CupertinoTheme.of(context).copyWith(
-            textTheme: CupertinoTheme.of(context).textTheme.copyWith(
+          data: cupertinoThemeOf(context).copyWith(
+            textTheme: cupertinoThemeOf(context).textTheme.copyWith(
               tabLabelTextStyle: TextStyle(
                 fontFamily: widget.labelFontFamily,
                 fontSize: widget.labelFontSize ?? 10.0,
@@ -1756,7 +1759,7 @@ class _CNTabBarState extends State<CNTabBar> {
         width: buttonSize,
         height: buttonSize,
         decoration: BoxDecoration(
-          color: CupertinoColors.systemGrey6.resolveFrom(context),
+          color: CupertinoColors.systemGrey6.resolveFor(context),
           borderRadius: BorderRadius.circular(buttonSize / 2),
         ),
         child: CNIcon(
@@ -1771,7 +1774,7 @@ class _CNTabBarState extends State<CNTabBar> {
   Widget _buildTabItems(BuildContext context, Color tintColor) {
     return Container(
       decoration: BoxDecoration(
-        color: CupertinoColors.systemGrey6.resolveFrom(context),
+        color: CupertinoColors.systemGrey6.resolveFor(context),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -1861,7 +1864,7 @@ class _CNTabBarState extends State<CNTabBar> {
         width: buttonSize,
         height: buttonSize,
         decoration: BoxDecoration(
-          color: CupertinoColors.systemGrey6.resolveFrom(context),
+          color: CupertinoColors.systemGrey6.resolveFor(context),
           borderRadius: BorderRadius.circular(buttonSize / 2),
         ),
         child: CNIcon(
@@ -1889,7 +1892,7 @@ class _CNTabBarState extends State<CNTabBar> {
         decoration: BoxDecoration(
           color:
               style.searchBarBackgroundColor ??
-              CupertinoColors.systemGrey6.resolveFrom(context),
+              CupertinoColors.systemGrey6.resolveFor(context),
           borderRadius: BorderRadius.circular(
             style.searchBarBorderRadius ?? (style.searchBarHeight ?? 36) / 2,
           ),

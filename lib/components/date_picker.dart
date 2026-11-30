@@ -6,10 +6,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' show MaterialLocalizations, TimeOfDay;
 import 'package:flutter/services.dart';
 import '../channel/params.dart';
-import '../utils/slice_bridge.dart';
-import '../utils/version_detector.dart';
-import '../utils/theme_helper.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/modal_hide_mixin.dart';
+import '../utils/slice_bridge.dart';
+import '../utils/theme_helper.dart';
+import '../utils/version_detector.dart';
 
 /// What a [CNDatePicker] lets the user pick.
 enum CNDatePickerMode {
@@ -298,8 +299,8 @@ class _CNDatePickerState extends State<CNDatePicker>
     if (!shouldUseNative) {
       return _labelled(
         _effectiveStyle == CNDatePickerStyle.compact
-            ? _buildFallbackPills(context)
-            : _buildFallbackWheels(context),
+            ? CNCupertinoScope(child: _buildFallbackPills(context))
+            : CNCupertinoScope(child: _buildFallbackWheels(context)),
       );
     }
 
@@ -814,14 +815,14 @@ class _CNDatePickerState extends State<CNDatePicker>
         : _formatTime(context, _zoned(widget.value));
     final Color color;
     if (!widget.enabled) {
-      color = CupertinoColors.tertiaryLabel.resolveFrom(context);
+      color = CupertinoColors.tertiaryLabel.resolveFor(context);
     } else if (_openPill == part) {
-      color = CupertinoDynamicColor.resolve(
+      color = resolveCupertinoColor(
         _effectiveTint ?? CupertinoColors.systemBlue,
         context,
       );
     } else {
-      color = CupertinoColors.label.resolveFrom(context);
+      color = CupertinoColors.label.resolveFor(context);
     }
     return Semantics(
       button: true,
@@ -835,7 +836,7 @@ class _CNDatePickerState extends State<CNDatePicker>
           padding: const EdgeInsets.symmetric(horizontal: 11),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
+            color: CupertinoColors.tertiarySystemFill.resolveFor(context),
             borderRadius: BorderRadius.circular(8),
           ),
           child: ExcludeSemantics(
@@ -843,7 +844,7 @@ class _CNDatePickerState extends State<CNDatePicker>
               text,
               style: TextStyle(
                 inherit: false,
-                fontFamily: CupertinoTheme.of(
+                fontFamily: cupertinoThemeOf(
                   context,
                 ).textTheme.textStyle.fontFamily,
                 fontSize: 17,
@@ -861,23 +862,27 @@ class _CNDatePickerState extends State<CNDatePicker>
     setState(() => _openPill = part);
     await showCupertinoModalPopup<void>(
       context: context,
-      builder: (popupContext) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: CupertinoPopupSurface(
-            child: Container(
-              height: 216,
-              color: CupertinoColors.systemBackground.resolveFrom(popupContext),
-              child: part == _PillPart.date
-                  ? _cupertinoPicker(
-                      mode: CupertinoDatePickerMode.date,
-                      reportAs: CNDatePickerMode.date,
-                    )
-                  : _cupertinoPicker(
-                      mode: CupertinoDatePickerMode.time,
-                      reportAs: CNDatePickerMode.time,
-                    ),
+      builder: (popupContext) => CNCupertinoScope(
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: CupertinoPopupSurface(
+              child: Container(
+                height: 216,
+                color: CupertinoColors.systemBackground.resolveFor(
+                  popupContext,
+                ),
+                child: part == _PillPart.date
+                    ? _cupertinoPicker(
+                        mode: CupertinoDatePickerMode.date,
+                        reportAs: CNDatePickerMode.date,
+                      )
+                    : _cupertinoPicker(
+                        mode: CupertinoDatePickerMode.time,
+                        reportAs: CNDatePickerMode.time,
+                      ),
+              ),
             ),
           ),
         ),
@@ -894,7 +899,7 @@ class _CNDatePickerState extends State<CNDatePicker>
       MaterialLocalizations,
     );
     if (material != null) return material.formatShortDate(d);
-    final c = CupertinoLocalizations.of(context);
+    final c = cupertinoLocalizationsOf(context);
     final month = c.datePickerMonth(d.month);
     final day = c.datePickerDayOfMonth(d.day);
     final year = c.datePickerYear(d.year);
@@ -919,7 +924,7 @@ class _CNDatePickerState extends State<CNDatePicker>
         alwaysUse24HourFormat: use24,
       );
     }
-    final c = CupertinoLocalizations.of(context);
+    final c = cupertinoLocalizationsOf(context);
     final minute = c.datePickerMinute(d.minute);
     if (use24) return '${d.hour.toString().padLeft(2, '0')}:$minute';
     final hour = d.hour % 12 == 0 ? 12 : d.hour % 12;

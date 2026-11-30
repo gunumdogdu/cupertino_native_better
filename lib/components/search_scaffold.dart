@@ -6,9 +6,10 @@ import 'package:flutter/services.dart';
 import '../channel/params.dart';
 import '../style/sf_symbol.dart';
 import '../style/tab_bar_search_item.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/slice_bridge.dart';
-import '../utils/version_detector.dart';
 import '../utils/theme_helper.dart';
+import '../utils/version_detector.dart';
 import 'icon.dart';
 import 'tab_bar.dart';
 import 'toolbar.dart';
@@ -209,7 +210,7 @@ class _CNSearchScaffoldState extends State<CNSearchScaffold> {
     final shouldUseNative = isIOS && PlatformVersion.shouldUseNativeGlass;
 
     if (!shouldUseNative) {
-      return _buildFlutterFallback(context);
+      return CNCupertinoScope(child: _buildFlutterFallback(context));
     }
 
     return _buildNativeScaffold(context);

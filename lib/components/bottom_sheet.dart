@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'tab_bar.dart' show CNTabBarRouteObserver;
+import '../utils/cupertino_ui_bridge.dart';
 
 /// Drop-in wrappers for Flutter's modal sheets that publish the sheet's
 /// frame for **position-aware hide-on-modal** behavior.
@@ -79,7 +80,8 @@ class CNBottomSheet {
       routeSettings: routeSettings,
       transitionAnimationController: transitionAnimationController,
       anchorPoint: anchorPoint,
-      builder: (ctx) => CNSheetGeometryProbe(child: builder(ctx)),
+      builder: (ctx) =>
+          CNSheetGeometryProbe(child: CNCupertinoScope(child: builder(ctx))),
     );
   }
 
@@ -103,7 +105,9 @@ class CNBottomSheet {
       // compile-time deprecation warning only). This is the maximally
       // compatible API surface until we drop <3.44 support.
       // ignore: deprecated_member_use
-      builder: (ctx) => CNSheetGeometryProbe(child: pageBuilder(ctx)),
+      builder: (ctx) => CNSheetGeometryProbe(
+        child: CNCupertinoScope(child: pageBuilder(ctx)),
+      ),
     );
   }
 
@@ -131,7 +135,8 @@ class CNBottomSheet {
       semanticsDismissible: semanticsDismissible,
       routeSettings: routeSettings,
       anchorPoint: anchorPoint,
-      builder: (ctx) => CNSheetGeometryProbe(child: builder(ctx)),
+      builder: (ctx) =>
+          CNSheetGeometryProbe(child: CNCupertinoScope(child: builder(ctx))),
     );
   }
 }

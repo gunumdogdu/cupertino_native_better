@@ -6,11 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import '../channel/params.dart';
-import '../utils/slice_bridge.dart';
-import '../utils/version_detector.dart';
-import '../utils/theme_helper.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/modal_hide_mixin.dart';
 import '../utils/optional_method_call.dart';
+import '../utils/slice_bridge.dart';
+import '../utils/theme_helper.dart';
+import '../utils/version_detector.dart';
 
 /// Controller for a [CNSlider] allowing imperative changes to the native
 /// NSSlider/UISlider instance.
@@ -387,16 +388,18 @@ class _CNSliderState extends State<CNSlider> with ModalHideMixin<CNSlider> {
         SizedBox(
           height: widget.height,
           width: double.infinity,
-          child: CupertinoSlider(
-            value: widget.value.clamp(widget.min, widget.max).toDouble(),
-            min: widget.min,
-            max: widget.max,
-            divisions: _fallbackDivisions,
-            onChanged: widget.enabled ? _fallbackOnChanged : null,
-            onChangeStart: widget.onChangeStart,
-            onChangeEnd: widget.onChangeEnd,
-            activeColor: _effectiveTrackTint ?? CupertinoColors.activeBlue,
-            thumbColor: _effectiveThumbTint ?? CupertinoColors.white,
+          child: CNCupertinoScope(
+            child: CupertinoSlider(
+              value: widget.value.clamp(widget.min, widget.max).toDouble(),
+              min: widget.min,
+              max: widget.max,
+              divisions: _fallbackDivisions,
+              onChanged: widget.enabled ? _fallbackOnChanged : null,
+              onChangeStart: widget.onChangeStart,
+              onChangeEnd: widget.onChangeEnd,
+              activeColor: _effectiveTrackTint ?? CupertinoColors.activeBlue,
+              thumbColor: _effectiveThumbTint ?? CupertinoColors.white,
+            ),
           ),
         ),
       );

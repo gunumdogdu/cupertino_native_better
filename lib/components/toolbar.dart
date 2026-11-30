@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../channel/params.dart';
 import '../style/sf_symbol.dart';
 import '../style/tab_bar_search_item.dart' show CNTabBarSearchController;
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/icon_renderer.dart';
 import '../utils/modal_hide_mixin.dart';
 import '../utils/optional_method_call.dart';
@@ -1233,7 +1234,7 @@ class _CNToolbarFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = CupertinoTheme.of(context);
+    final theme = cupertinoThemeOf(context);
     final color = tint ?? theme.primaryColor;
     final children = <Widget>[];
     for (var i = 0; i < items.length; i++) {
@@ -1341,7 +1342,7 @@ class _CNToolbarFallback extends StatelessWidget {
           onPressed: () => onEvent('onButtonPressed', {'id': id}),
           child: item.style == CNToolbarItemStyle.prominent && item.tint != null
               ? CupertinoTheme(
-                  data: CupertinoTheme.of(
+                  data: cupertinoThemeOf(
                     context,
                   ).copyWith(primaryColor: item.tint),
                   child: child,
@@ -1464,7 +1465,7 @@ class _Badge extends StatelessWidget {
           ? EdgeInsets.zero
           : const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-        color: CupertinoColors.systemRed.resolveFrom(context),
+        color: CupertinoColors.systemRed.resolveFor(context),
         borderRadius: BorderRadius.circular(8),
       ),
       alignment: Alignment.center,

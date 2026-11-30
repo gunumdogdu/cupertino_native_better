@@ -13,10 +13,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/slice_bridge.dart';
 import '../utils/theme_helper.dart';
-import 'accessibility.dart';
 import '../utils/version_detector.dart';
+import 'accessibility.dart';
 
 /// The edge of the screen or scroll view a [CNScrollEdgeEffect] covers.
 enum CNScrollEdge {
@@ -256,7 +257,7 @@ class _CNScrollEdgeEffectState extends State<CNScrollEdgeEffect> {
       final brightness = widget.brightness;
       final resolved = color is CupertinoDynamicColor && brightness != null
           ? (brightness == Brightness.dark ? color.darkColor : color.color)
-          : CupertinoDynamicColor.resolve(color, context);
+          : resolveCupertinoColor(color, context);
       return resolved.toARGB32();
     }
     // The theme's colours are resolved for the app's brightness; for a
@@ -267,7 +268,7 @@ class _CNScrollEdgeEffectState extends State<CNScrollEdgeEffect> {
               : CupertinoColors.systemBackground.color)
           .toARGB32();
     }
-    return CupertinoTheme.of(context).scaffoldBackgroundColor.toARGB32();
+    return cupertinoThemeOf(context).scaffoldBackgroundColor.toARGB32();
   }
 
   double _band(BuildContext context) {

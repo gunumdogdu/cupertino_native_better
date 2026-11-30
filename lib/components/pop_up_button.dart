@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../channel/params.dart';
 import '../style/button_style.dart';
 import '../style/sf_symbol.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/icon_renderer.dart';
 import '../utils/modal_hide_mixin.dart';
 import '../utils/optional_method_call.dart';
@@ -575,7 +576,7 @@ class _CNPopUpButtonState<T> extends State<CNPopUpButton<T>>
 
   @override
   Widget build(BuildContext context) {
-    if (!_useNative) return _buildFallback(context);
+    if (!_useNative) return CNCupertinoScope(child: _buildFallback(context));
 
     final height = _height;
     final width = _nativeSize?.width ?? _estimatedWidth(context);
@@ -717,31 +718,33 @@ class _CNPopUpButtonState<T> extends State<CNPopUpButton<T>>
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,
-              color: CupertinoColors.secondaryLabel.resolveFrom(ctx),
+              color: CupertinoColors.secondaryLabel.resolveFor(ctx),
             ),
           ),
         );
 
-        return CupertinoActionSheet(
-          title: widget.semanticLabel == null
-              ? null
-              : Text(widget.semanticLabel!),
-          actions: [
-            for (var i = 0; i < widget.items.length; i++)
-              if (widget.items[i] case final CNPopUpButtonItem<T> item)
-                row(item, [i])
-              else if (widget.items[i]
-                  case final CNPopUpButtonSection<T> section) ...[
-                if (section.title case final title? when title.isNotEmpty)
-                  header(title),
-                for (var j = 0; j < section.items.length; j++)
-                  row(section.items[j], [i, j]),
-              ] else
-                const SizedBox(height: 8),
-          ],
-          cancelButton: CupertinoActionSheetAction(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+        return CNCupertinoScope(
+          child: CupertinoActionSheet(
+            title: widget.semanticLabel == null
+                ? null
+                : Text(widget.semanticLabel!),
+            actions: [
+              for (var i = 0; i < widget.items.length; i++)
+                if (widget.items[i] case final CNPopUpButtonItem<T> item)
+                  row(item, [i])
+                else if (widget.items[i]
+                    case final CNPopUpButtonSection<T> section) ...[
+                  if (section.title case final title? when title.isNotEmpty)
+                    header(title),
+                  for (var j = 0; j < section.items.length; j++)
+                    row(section.items[j], [i, j]),
+                ] else
+                  const SizedBox(height: 8),
+            ],
+            cancelButton: CupertinoActionSheetAction(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
           ),
         );
       },

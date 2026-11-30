@@ -5,11 +5,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
-import '../utils/slice_bridge.dart';
-import '../utils/version_detector.dart';
-import '../utils/theme_helper.dart';
-import '../utils/modal_hide_mixin.dart';
 import '../channel/params.dart';
+import '../utils/cupertino_ui_bridge.dart';
+import '../utils/modal_hide_mixin.dart';
+import '../utils/slice_bridge.dart';
+import '../utils/theme_helper.dart';
+import '../utils/version_detector.dart';
 
 /// Background behind the dots of a [CNPageControl]
 /// (`UIPageControl.BackgroundStyle`).
@@ -618,18 +619,12 @@ class _CNFlutterPageControlState extends State<_CNFlutterPageControl> {
       return SizedBox(height: widget.height);
     }
 
-    final current = CupertinoDynamicColor.resolve(
+    final current = resolveCupertinoColor(
       widget.currentPageIndicatorColor,
       context,
     );
-    final other = CupertinoDynamicColor.resolve(
-      widget.pageIndicatorColor,
-      context,
-    );
-    final background = CupertinoDynamicColor.resolve(
-      _kBackgroundColor,
-      context,
-    );
+    final other = resolveCupertinoColor(widget.pageIndicatorColor, context);
+    final background = resolveCupertinoColor(_kBackgroundColor, context);
     final showBackground = switch (widget.backgroundStyle) {
       CNPageControlBackgroundStyle.prominent => true,
       CNPageControlBackgroundStyle.minimal => false,

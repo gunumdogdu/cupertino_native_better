@@ -5,10 +5,11 @@ import 'package:flutter/cupertino.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' show Material, MaterialType;
 
+import '../style/glass_effect.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/theme_helper.dart';
 import '../utils/version_detector.dart';
 import 'liquid_glass_container.dart';
-import '../style/glass_effect.dart';
 
 /// Position for the toast on screen.
 enum CNToastPosition {
@@ -471,7 +472,7 @@ class _ToastOverlayState extends State<_ToastOverlay>
   Color _getTextColor(BuildContext context) {
     if (widget.textColor != null) return widget.textColor!;
 
-    return CupertinoColors.label.resolveFrom(context);
+    return CupertinoColors.label.resolveFor(context);
   }
 
   @override

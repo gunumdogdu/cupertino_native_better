@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
+import '../utils/cupertino_ui_bridge.dart';
 
 /// Converts a [Color] to ARGB int (0xAARRGGBB). Private helper.
 int? _argbFromColor(Color? color) {
@@ -17,7 +18,7 @@ int? _argbFromColor(Color? color) {
 int? resolveColorToArgb(Color? color, BuildContext context) {
   if (color == null) return null;
   if (color is CupertinoDynamicColor) {
-    final resolved = color.resolveFrom(context);
+    final resolved = color.resolveFor(context);
     return _argbFromColor(resolved);
   }
   return _argbFromColor(color);

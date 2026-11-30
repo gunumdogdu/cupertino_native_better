@@ -2,6 +2,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../components/popup_menu_button.dart';
+import 'cupertino_ui_bridge.dart';
 
 // The `CupertinoActionSheet` fallback of a popup menu, used where the native
 // menu isn't available: by `CNPopupMenuButton`, and by `CNTabBar` for an
@@ -28,61 +29,63 @@ Future<List<int>?> showPopupMenuFallbackSheet(
   final selected = await showCupertinoModalPopup<List<int>>(
     context: context,
     builder: (ctx) {
-      return CupertinoActionSheet(
-        title: title != null ? Text(title) : null,
-        actions: [
-          for (final (path, entry, header) in rows)
-            if (header)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Text(
-                  (entry as CNPopupMenuSubmenu).label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: CupertinoColors.secondaryLabel.resolveFrom(ctx),
-                  ),
-                ),
-              )
-            else if (entry case final CNPopupMenuItem item)
-              _fallbackAction(
-                enabled: item.enabled,
-                onPressed: () => Navigator.of(ctx).pop(path),
-                isDestructiveAction: item.isDestructive,
-                child: _fallbackLabel(
-                  ctx,
-                  item.label,
-                  item.subtitle,
-                  itemStyle,
-                ),
-              )
-            else if (entry case final CNPopupMenuSubmenu submenu)
-              _fallbackAction(
-                enabled: submenu.enabled,
-                onPressed: () => Navigator.of(ctx).pop(path),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: _fallbackLabel(
-                        ctx,
-                        submenu.label,
-                        submenu.subtitle,
-                        itemStyle,
-                      ),
+      return CNCupertinoScope(
+        child: CupertinoActionSheet(
+          title: title != null ? Text(title) : null,
+          actions: [
+            for (final (path, entry, header) in rows)
+              if (header)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Text(
+                    (entry as CNPopupMenuSubmenu).label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: CupertinoColors.secondaryLabel.resolveFor(ctx),
                     ),
-                    const SizedBox(width: 6),
-                    const Icon(CupertinoIcons.chevron_forward, size: 16),
-                  ],
-                ),
-              )
-            else
-              const SizedBox(height: 8),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-          onPressed: () => Navigator.of(ctx).pop(),
-          isDefaultAction: true,
-          child: const Text('Cancel'),
+                  ),
+                )
+              else if (entry case final CNPopupMenuItem item)
+                _fallbackAction(
+                  enabled: item.enabled,
+                  onPressed: () => Navigator.of(ctx).pop(path),
+                  isDestructiveAction: item.isDestructive,
+                  child: _fallbackLabel(
+                    ctx,
+                    item.label,
+                    item.subtitle,
+                    itemStyle,
+                  ),
+                )
+              else if (entry case final CNPopupMenuSubmenu submenu)
+                _fallbackAction(
+                  enabled: submenu.enabled,
+                  onPressed: () => Navigator.of(ctx).pop(path),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: _fallbackLabel(
+                          ctx,
+                          submenu.label,
+                          submenu.subtitle,
+                          itemStyle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(CupertinoIcons.chevron_forward, size: 16),
+                    ],
+                  ),
+                )
+              else
+                const SizedBox(height: 8),
+          ],
+          cancelButton: CupertinoActionSheetAction(
+            onPressed: () => Navigator.of(ctx).pop(),
+            isDefaultAction: true,
+            child: const Text('Cancel'),
+          ),
         ),
       );
     },
@@ -158,7 +161,7 @@ Widget _fallbackLabel(
         subtitle,
         style: TextStyle(
           fontSize: 13,
-          color: CupertinoColors.secondaryLabel.resolveFrom(context),
+          color: CupertinoColors.secondaryLabel.resolveFor(context),
         ),
       ),
     ],

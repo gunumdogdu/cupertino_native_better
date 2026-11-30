@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../channel/params.dart';
 import '../style/native_list.dart';
 import '../style/sf_symbol.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/list_item_encoder.dart';
 import '../utils/route_changes.dart';
 import '../utils/theme_helper.dart';
@@ -850,8 +851,8 @@ class _PopoverFallbackState extends State<_PopoverFallback> {
   @override
   Widget build(BuildContext context) {
     final content = widget.content.value;
-    final tint = widget.tint ?? CupertinoTheme.of(context).primaryColor;
-    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
+    final tint = widget.tint ?? cupertinoThemeOf(context).primaryColor;
+    final secondary = CupertinoColors.secondaryLabel.resolveFor(context);
     final navigator = Navigator.of(context);
     final buttons = content.actions;
     return SafeArea(
@@ -982,8 +983,8 @@ class _FallbackGauge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
-    final track = CupertinoColors.systemFill.resolveFrom(context);
+    final secondary = CupertinoColors.secondaryLabel.resolveFor(context);
+    final track = CupertinoColors.systemFill.resolveFor(context);
     final percent = '${(gauge.fraction * 100).round()}%';
     return Semantics(
       label: gauge.label,

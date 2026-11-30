@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../style/dialog_text_style.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/dialog_text_style_encoder.dart';
 import '../utils/layout_direction.dart';
 import '../utils/theme_helper.dart';
@@ -429,6 +430,9 @@ class CNAlert {
       context: context,
       // UIKit parity: a `.alert` has no implicit outside-tap dismissal.
       barrierDismissible: false,
+      // Given, so the route doesn't look up Flutter's localizations, which
+      // an app built on cupertino_ui doesn't register (#211).
+      barrierLabel: cupertinoLocalizationsOf(context).modalBarrierDismissLabel,
       builder: (dialogContext) {
         final dialog = _CNAlertFallback<T>(
           title: title,
@@ -445,9 +449,11 @@ class CNAlert {
             fontFamily,
           ),
         );
-        return direction == null
-            ? dialog
-            : Directionality(textDirection: direction, child: dialog);
+        return CNCupertinoScope(
+          child: direction == null
+              ? dialog
+              : Directionality(textDirection: direction, child: dialog),
+        );
       },
     );
   }

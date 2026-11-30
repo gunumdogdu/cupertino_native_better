@@ -11,16 +11,17 @@ import '../channel/params.dart';
 import '../style/button_style.dart';
 import '../style/image_placement.dart';
 import '../style/sf_symbol.dart';
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/icon_renderer.dart';
 import '../utils/layout_direction.dart';
 import '../utils/modal_hide_mixin.dart';
+import '../utils/optional_method_call.dart';
 import '../utils/popup_menu_encoder.dart';
 import '../utils/popup_menu_fallback_sheet.dart';
 import '../utils/reusable_platform_view.dart';
 import '../utils/slice_bridge.dart';
 import '../utils/theme_helper.dart';
 import '../utils/version_detector.dart';
-import '../utils/optional_method_call.dart';
 import 'icon.dart';
 
 /// Base type for entries in a [CNPopupMenuButton] menu.
@@ -728,7 +729,7 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
     // Fallback to Flutter widgets for non-iOS/macOS or iOS < 26
     if (!shouldUseNative) {
       // For both non-iOS/macOS and iOS < 26, use CupertinoActionSheet
-      return _buildCupertinoFallback(context);
+      return CNCupertinoScope(child: _buildCupertinoFallback(context));
     }
 
     // Issue #53 fix: when a modal is presented above our host route, destroy

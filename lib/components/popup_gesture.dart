@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../utils/cupertino_ui_bridge.dart';
 import '../utils/native_context_menu.dart';
 import 'icon.dart';
 import 'popup_menu_button.dart';
@@ -102,19 +103,26 @@ class CNPopupGesture extends StatelessWidget {
     await showGeneralDialog(
       context: context,
       barrierDismissible: true,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierLabel:
+          Localizations.of<MaterialLocalizations>(
+            context,
+            MaterialLocalizations,
+          )?.modalBarrierDismissLabel ??
+          cupertinoLocalizationsOf(context).modalBarrierDismissLabel,
       barrierColor: overlayColor ?? Colors.black.withValues(alpha: 0.3),
       transitionDuration: const Duration(milliseconds: 200),
       pageBuilder: (context, animation, secondaryAnimation) {
-        return _CNPopupMenuOverlay(
-          position: position,
-          size: size,
-          items: items,
-          onSelected: (index) {
-            Navigator.of(context).pop();
-            onSelected(index);
-          },
-          animation: animation,
+        return CNCupertinoScope(
+          child: _CNPopupMenuOverlay(
+            position: position,
+            size: size,
+            items: items,
+            onSelected: (index) {
+              Navigator.of(context).pop();
+              onSelected(index);
+            },
+            animation: animation,
+          ),
         );
       },
       transitionBuilder: (context, animation, secondaryAnimation, child) {
@@ -196,7 +204,7 @@ class _CNPopupMenuOverlay extends StatelessWidget {
               child: Container(
                 width: menuWidth,
                 decoration: BoxDecoration(
-                  color: CupertinoTheme.of(
+                  color: cupertinoThemeOf(
                     context,
                   ).scaffoldBackgroundColor.withValues(alpha: 0.95),
                   borderRadius: BorderRadius.circular(12),
@@ -261,7 +269,7 @@ class _CNPopupMenuOverlay extends StatelessWidget {
                         item.iconColor ??
                         item.icon!.color ??
                         (item.enabled
-                            ? CupertinoTheme.of(context).primaryColor
+                            ? cupertinoThemeOf(context).primaryColor
                             : CupertinoColors.inactiveGray),
                   ),
                   const SizedBox(width: 12),
@@ -273,7 +281,7 @@ class _CNPopupMenuOverlay extends StatelessWidget {
                     color:
                         item.iconColor ??
                         (item.enabled
-                            ? CupertinoTheme.of(context).primaryColor
+                            ? cupertinoThemeOf(context).primaryColor
                             : CupertinoColors.inactiveGray),
                   ),
                   const SizedBox(width: 12),
@@ -282,7 +290,7 @@ class _CNPopupMenuOverlay extends StatelessWidget {
                   Icon(
                     CupertinoIcons.checkmark,
                     size: 16,
-                    color: CupertinoTheme.of(context).primaryColor,
+                    color: cupertinoThemeOf(context).primaryColor,
                   ),
                   const SizedBox(width: 8),
                 ],
@@ -293,7 +301,7 @@ class _CNPopupMenuOverlay extends StatelessWidget {
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
                       color: item.enabled
-                          ? CupertinoTheme.of(context).textTheme.textStyle.color
+                          ? cupertinoThemeOf(context).textTheme.textStyle.color
                           : CupertinoColors.inactiveGray,
                     ),
                   ),

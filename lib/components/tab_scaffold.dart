@@ -3,6 +3,7 @@ import 'dart:math' as math;
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 
+import '../utils/cupertino_ui_bridge.dart';
 import 'foldable.dart';
 import 'scroll_edge_effect.dart';
 import 'tab_bar.dart';
@@ -256,7 +257,7 @@ class _CNTabScaffoldState extends State<CNTabScaffold> {
     return ColoredBox(
       color:
           widget.backgroundColor ??
-          CupertinoColors.systemBackground.resolveFrom(context),
+          CupertinoColors.systemBackground.resolveFor(context),
       child: Stack(
         children: <Widget>[
           // Same type at the same index in every placement, so the body keeps
