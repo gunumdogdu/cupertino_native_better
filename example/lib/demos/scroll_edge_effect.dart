@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// CNScrollEdgeEffect: the iOS 26 scroll edge effect over a Flutter list,
 /// at the top (under the status bar) and the bottom (under the floating

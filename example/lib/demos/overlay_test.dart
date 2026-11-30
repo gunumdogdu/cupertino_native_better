@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Test page to verify that platform views don't overlay app bars, modals, bottom sheets, or dialogs.
 class OverlayTestPage extends StatefulWidget {

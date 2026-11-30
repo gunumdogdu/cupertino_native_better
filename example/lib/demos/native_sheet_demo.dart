@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../mac_back_bar.dart';
 

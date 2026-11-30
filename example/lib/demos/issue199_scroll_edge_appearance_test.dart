@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #199: report the scroll edge band's light or dark appearance to
 /// Flutter, so content in the band can match.

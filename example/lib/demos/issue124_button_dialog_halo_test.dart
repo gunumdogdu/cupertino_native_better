@@ -1,6 +1,6 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show AlertDialog, TextButton, showDialog;
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart' show AlertDialog, TextButton, showDialog;
 import 'package:flutter/scheduler.dart' show timeDilation;
 
 /// Issue #124 reproduction: a glass `CNButton` with `autoHideOnModal: false`

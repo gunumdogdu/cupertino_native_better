@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show showModalBottomSheet;
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart' show showModalBottomSheet;
 import 'package:cupertino_native_better/cupertino_native_better.dart';
 
 /// Issue #2 Reproduction: top shadow showing when flutter modal bottom sheet opens.

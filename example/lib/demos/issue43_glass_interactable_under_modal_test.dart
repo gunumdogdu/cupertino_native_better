@@ -1,7 +1,7 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/material.dart' show showModalBottomSheet;
+import 'package:material_ui/material_ui.dart' show showModalBottomSheet;
 
 /// Issue #43 reproduction — native glass widgets still react to taps while a
 /// dialog or a modal bottom sheet is up.

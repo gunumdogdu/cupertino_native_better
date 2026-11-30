@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// PR #97 and PR #98 verification — what a fresh `CNTabBar` shows in its
 /// first moments on iOS 26 and later.

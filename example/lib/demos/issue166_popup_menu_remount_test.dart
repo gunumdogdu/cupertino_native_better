@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #166: a `CNPopupMenuButton` that is mounted again is blank for a
 /// few frames.

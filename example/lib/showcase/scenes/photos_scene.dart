@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// A Photos-style viewer: Liquid Glass buttons and a glass button group
 /// over full-bleed images, which the glass picks up as you swipe.

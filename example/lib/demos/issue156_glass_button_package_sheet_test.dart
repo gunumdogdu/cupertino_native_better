@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #156 reproduction: a glass `CNButton` with `autoHideOnModal: false`
 /// is flat for as long as a sheet from a sheet package is open, and its

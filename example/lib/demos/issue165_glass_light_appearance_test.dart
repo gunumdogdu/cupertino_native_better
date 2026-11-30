@@ -1,7 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #165: keep `LiquidGlassContainer` light over dark content.
 ///

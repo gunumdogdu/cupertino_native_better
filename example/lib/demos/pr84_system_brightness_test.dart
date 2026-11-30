@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// PR #84 verification — native widgets are created light on a dark system
 /// when the Cupertino theme sets no brightness.

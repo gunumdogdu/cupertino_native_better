@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// PR #96 and PR #99 verification — `CNIcon` inside a tappable, and what
 /// `CNIcon` shows before its native view exists.

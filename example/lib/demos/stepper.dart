@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// CNStepper: a whole-number stepper, a decimal one that wraps, a tinted one
 /// and a disabled one, each with its value next to it.

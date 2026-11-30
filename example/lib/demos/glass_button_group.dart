@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// CNGlassButtonGroup with SF Symbols: icon buttons merged into one glass
 /// shape, labelled buttons with badges and a menu, the glass styles, and a

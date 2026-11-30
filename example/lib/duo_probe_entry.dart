@@ -20,8 +20,8 @@
 //   option; nativeTabBar: CNTabBarNative's sidebarOnWideScreens).
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show DefaultMaterialLocalizations;
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart' show DefaultMaterialLocalizations;
 
 import 'demos/iphone_duo_demo.dart';
 import 'demos/native_tab_bar_demo.dart';

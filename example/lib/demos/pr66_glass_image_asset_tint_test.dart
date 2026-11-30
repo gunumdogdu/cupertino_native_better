@@ -2,7 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// PR #66 verification — uncoloured `imageAsset` icons don't adapt to Liquid
 /// Glass, and glass buttons are force-tinted with the app accent.

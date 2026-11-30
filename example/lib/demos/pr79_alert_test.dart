@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// PR #79 verification — there is no native alert; the only option is a
 /// Flutter-drawn `CupertinoAlertDialog`.

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// CNGauge: every style, labels, warning and critical zones (rising and
 /// falling scales), tick marks, an editable rating, and gauges in tappable

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 // ignore: deprecated_member_use
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 

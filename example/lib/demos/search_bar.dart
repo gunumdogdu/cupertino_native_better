@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// CNSearchBar: an expandable bar, an always open one with recent searches
 /// (macOS) and a tint, and the controller's methods, with every callback

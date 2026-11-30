@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #179: a right-to-left `CNPopupMenuButton` with an icon and
 /// `contentPadding: EdgeInsetsDirectional.zero` (#169) is too narrow for

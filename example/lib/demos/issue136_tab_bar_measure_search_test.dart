@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #136 reproduction: `CNTabBar` doesn't measure itself again when
 /// `height` changes, and the bar with a `searchItem` ignores images,

@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #144: `CNAlert` and `CNActionSheet` have no font options and stay
 /// left to right in a right-to-left app.

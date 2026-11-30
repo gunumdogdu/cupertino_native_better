@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #190: a `CNGlassButtonGroup` that changes its number of buttons
 /// keeps drawing them in its old width, and a group without badges is 6 pt

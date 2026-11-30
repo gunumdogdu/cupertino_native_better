@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #62 / PR #63 verification — `CNTabBar` taps swallowed by an ancestor
 /// gesture recognizer.

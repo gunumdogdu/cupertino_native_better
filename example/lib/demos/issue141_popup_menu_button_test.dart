@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #141: `CNPopupMenuButton` can't show an icon and a label together,
 /// can't style its label, always hides into its menu on iOS 26, and has no

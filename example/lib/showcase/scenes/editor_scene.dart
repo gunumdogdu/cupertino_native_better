@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// A photo editor: clear glass buttons over the photo, as Apple uses over
 /// media, and an exposure slider with tick marks that fills from zero.

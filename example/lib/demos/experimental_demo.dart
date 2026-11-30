@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/components/experimental/glass_card.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 class ExperimentalDemo extends StatelessWidget {
   const ExperimentalDemo({super.key});

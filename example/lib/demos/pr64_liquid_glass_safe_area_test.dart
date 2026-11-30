@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// PR #64 verification — `LiquidGlassContainer` glass renders short when its
 /// frame reaches into the bottom safe area.

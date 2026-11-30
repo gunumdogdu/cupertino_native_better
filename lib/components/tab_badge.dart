@@ -1,5 +1,5 @@
 // ignore: deprecated_member_use
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 // The badges the CNTabBar and CNTabRail fallbacks draw for
 // CNTabBarItem.badge. Not exported.

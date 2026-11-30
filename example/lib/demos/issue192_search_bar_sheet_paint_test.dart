@@ -1,6 +1,6 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart'
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart'
     show Colors, FilledButton, Material, showModalBottomSheet;
 
 /// Issue #192: sheet content below a focused `CNSearchBar` isn't painted.

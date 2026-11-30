@@ -1,6 +1,6 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:cupertino_native_better/utils/popup_menu_encoder.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Inline and palette submenus, their element size, and items that keep the

@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #147 reproduction: changing a `CNPopupMenuButton`'s `buttonLabel`
 /// recreates the native button, so it blinks out and its row jumps.

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #76 — `CNPopupGesture` dims the screen on long press but shows no
 /// menu until a hot reload; the menu has no glass and ignores SF Symbols.

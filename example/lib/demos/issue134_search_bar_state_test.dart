@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #134 reproduction: the iOS 26 `CNSearchBar` loses its text after a
 /// modal, has no keyboard options, reads its clear button as "Close", and

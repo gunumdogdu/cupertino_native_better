@@ -26,12 +26,14 @@ screenshots:
     path: screenshots/iphone_duo.gif
 
 environment:
-  sdk: ^3.9.0
+  sdk: ^3.13.4
   flutter: '>=3.3.0'
 
 dependencies:
+  cupertino_ui: ^1.1.7
   flutter:
     sdk: flutter
+  material_ui: ^1.11.1
   plugin_platform_interface: ^2.0.2
 
 dev_dependencies:

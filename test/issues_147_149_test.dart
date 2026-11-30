@@ -1,9 +1,9 @@
 import 'dart:io' show Platform;
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart' show CupertinoApp;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoApp;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 

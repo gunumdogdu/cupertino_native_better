@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #55: `CNPopupMenuButton` did not expose a `isDestructive` flag.
 /// You could color the icon via `iconColor`, but the LABEL stayed in

@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Isolates the iOS 26.2 label-over-icon overlap seen with the #60 reporter's
 /// bar: four bars that differ in one property each.

@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show showModalBottomSheet;
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart' show showModalBottomSheet;
 
 /// Issue #60 reproduction — `CNTabBar` labels go missing after a sheet on a
 /// pushed page, until a tab is tapped.

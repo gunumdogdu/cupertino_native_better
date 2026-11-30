@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #127 reproduction: `CNPopover.show` completes while the popover is
 /// still animating away, so presenting something from its result fails.

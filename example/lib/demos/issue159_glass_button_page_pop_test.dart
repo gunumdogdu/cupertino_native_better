@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #159 reproduction: a glass `CNButton` in a page's header is flat
 /// while a page pushed over it slides off (`Navigator.pop`), and its glass

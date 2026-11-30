@@ -1,7 +1,7 @@
 import 'dart:ui' as ui;
 
 // ignore: deprecated_member_use
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
 /// Detects image format from asset path or image data.

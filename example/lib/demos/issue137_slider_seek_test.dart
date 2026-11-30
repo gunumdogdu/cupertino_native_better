@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #137 reproduction: a tap doesn't seek on a thumbless `CNSlider`,
 /// and a touch that ends without moving reports the unchanged value again.

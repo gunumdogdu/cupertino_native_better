@@ -1,6 +1,6 @@
 // Probe pages for the 2.0.0 additions, shown without tapping:
 // `PROBE=symboleffects|clearglass|slider26`.
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 import 'button.dart';
 import 'icon.dart';

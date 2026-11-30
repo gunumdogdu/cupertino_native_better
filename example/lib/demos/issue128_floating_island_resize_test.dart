@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #128 reproduction: `CNFloatingIsland` size, corner radius and tint
 /// changes after creation never reach the native glass (iOS 26+).

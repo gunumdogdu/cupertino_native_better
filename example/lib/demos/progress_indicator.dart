@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// CNProgressIndicator: determinate and indeterminate bars and spinners in
 /// every size, tinted ones, and a bar the page fills on a timer so the

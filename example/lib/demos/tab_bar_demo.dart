@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// CNTabBar: badges, a tint and a font, a search tab, items that change at
 /// runtime and items with image assets and custom icons, each on its own bar.

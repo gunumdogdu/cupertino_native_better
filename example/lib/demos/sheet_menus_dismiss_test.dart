@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Report (email, 2026-11-04, iOS 27.0.1, iPhone 17 Pro, 1.9.1): a
 /// `CNPopupMenuButton` menu opened inside a bottom sheet does not close on a

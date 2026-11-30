@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #132: an icon-only `CNTabBar` has no accessibility names, and
 /// `height` is ignored on iOS 26.

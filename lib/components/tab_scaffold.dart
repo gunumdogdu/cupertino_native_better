@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 // ignore: deprecated_member_use
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 import 'foldable.dart';
 import 'scroll_edge_effect.dart';

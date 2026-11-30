@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Building blocks that look like Apple's own iOS 27 apps, measured from the
 /// Settings app: grouped background, continuous-corner cards, 52 pt rows,

@@ -1,7 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #176: Reduce Transparency for Flutter, and a shorter
 /// `CNScrollEdgeEffect` band in that mode.

@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #161 reproduction: on a page hosted in a `PageRouteBuilder`, a
 /// glass `CNButton` showed a square box around its glass while a sheet

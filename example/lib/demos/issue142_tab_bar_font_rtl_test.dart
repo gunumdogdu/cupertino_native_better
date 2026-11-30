@@ -1,5 +1,5 @@
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Issue #142: the iOS 26 `CNTabBar` can't find a font from `pubspec.yaml`,
 /// has one weight for every tab, and doesn't take right-to-left from

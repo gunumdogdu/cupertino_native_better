@@ -15,8 +15,8 @@
 // reach this surface" — a blue accent on a light glass is too easy to misread.
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show DefaultMaterialLocalizations;
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart' show DefaultMaterialLocalizations;
 
 const String _label = String.fromEnvironment('LABEL', defaultValue: '');
 const String _brightness = String.fromEnvironment(
