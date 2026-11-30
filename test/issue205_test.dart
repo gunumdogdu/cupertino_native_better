@@ -12,8 +12,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// paints after a native view of its own fell into the engine's overlay span
 /// for the whole push and pop, as in a modal (#192). The view now bridges
 /// while its route, or the route over it, is in a transition, and draws the
-/// bridge from the route's overlay too, since a clip around the view (a
-/// `Stack`) removes the in-place draw.
+/// bridge from the route's overlay too, for a clip around the view.
+///
+/// The in-place draw is painted once, when the route starts to move, and
+/// then moved with the route's content without being painted again. So it
+/// reaches two screen lengths past each edge: the pushed page paints it
+/// while still at the right edge, a sheet while still below the screen.
 void main() {
   final skip = !(Platform.isMacOS || Platform.isIOS);
   const pushedKey = Key('pushed');
@@ -134,6 +138,32 @@ void main() {
   RenderObject pushedBridge(WidgetTester tester) =>
       tester.renderObject(named('_SliceBridge', within: find.byKey(pushedKey)));
 
+  /// The rect [ro] draws for the bridge, in its own coordinates.
+  Rect? drawnRect(RenderObject ro) {
+    Rect? rect;
+    final matcher = paints
+      ..something((method, args) {
+        if (method != #drawRect) return false;
+        final paint = args[1] as Paint;
+        if (paint.color.toARGB32() != bridgePaint.toARGB32()) return false;
+        rect = args[0] as Rect;
+        return true;
+      });
+    return (matcher as Matcher).matches(ro, <dynamic, dynamic>{}) ? rect : null;
+  }
+
+  /// Whether [local], drawn by [box] earlier, covers the screen where [box]
+  /// is now.
+  bool coversScreen(WidgetTester tester, RenderBox box, Rect local) {
+    final view = tester.view;
+    final screen = Offset.zero & view.physicalSize / view.devicePixelRatio;
+    final now = MatrixUtils.transformRect(box.getTransformTo(null), local);
+    return now.left < screen.left &&
+        now.top < screen.top &&
+        now.right > screen.right &&
+        now.bottom > screen.bottom;
+  }
+
   testWidgets(
     'a native view in an opaque route bridges while the route slides in '
     'and out over two live views, and not at rest',
@@ -197,4 +227,86 @@ void main() {
     await settle(tester);
     await close(tester);
   }, skip: skip);
+
+  testWidgets(
+    'the draw painted as the push starts still covers the screen once the '
+    'route has moved it',
+    (tester) async {
+      final navigator = await pumpPage(tester, count: 2);
+      push(navigator);
+      // The first frame that draws it: the pushed page is near the right
+      // edge.
+      Rect? local;
+      for (var i = 0; i < 6 && local == null; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+        final bridge = named('_SliceBridge', within: find.byKey(pushedKey));
+        if (bridge.evaluate().isEmpty) continue;
+        local = drawnRect(pushedBridge(tester));
+      }
+      expect(local, isNotNull);
+      final box = pushedBridge(tester) as RenderBox;
+      final width =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      double pageX() => tester.getTopLeft(find.byKey(pushedKey)).dx;
+      expect(pageX(), greaterThan(width / 2));
+      expect(coversScreen(tester, box, local!), isTrue);
+
+      // The transition moves the page's layer; this draw isn't painted
+      // again.
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(pageX(), lessThan(width / 4));
+      expect(drawnRect(box), isNotNull, reason: 'still in the transition');
+      expect(coversScreen(tester, box, local), isTrue);
+
+      await settle(tester);
+      await close(tester);
+    },
+    skip: skip,
+  );
+
+  testWidgets(
+    'in a sheet with two native views, the draw painted below the screen '
+    'still covers it once the sheet is up',
+    (tester) async {
+      final navigator = await pumpPage(tester, count: 2);
+      const sheetKey = Key('sheet');
+      showCupertinoModalPopup<void>(
+        context: navigator.currentContext!,
+        builder: (_) => ColoredBox(
+          key: sheetKey,
+          color: const Color(0xFFFFFFFF),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              nativeSwitch(),
+              const SizedBox(height: 24, child: Text('After the first')),
+              nativeSwitch(),
+            ],
+          ),
+        ),
+      );
+      final first = named('_SliceBridge', within: find.byKey(sheetKey)).first;
+      Rect? local;
+      RenderBox? box;
+      for (var i = 0; i < 6 && local == null; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+        if (first.evaluate().isEmpty) continue;
+        box = tester.renderObject(first) as RenderBox;
+        local = drawnRect(box);
+      }
+      expect(local, isNotNull);
+      final height =
+          tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      final paintedAt = box!.localToGlobal(Offset.zero).dy;
+      expect(paintedAt, greaterThan(height * 0.75));
+
+      await settle(tester);
+      expect(box.localToGlobal(Offset.zero).dy, lessThan(paintedAt));
+      expect(coversScreen(tester, box, local!), isTrue);
+      navigator.currentState!.pop();
+      await settle(tester);
+      await close(tester);
+    },
+    skip: skip,
+  );
 }

@@ -21,11 +21,17 @@ import 'package:flutter/widgets.dart';
 /// is cut out: a Save button under a search bar in a sheet, or text under a
 /// glass button in a dialog, isn't painted (it still takes taps).
 ///
-/// **The fix.** Right after the native view, this draws a hairline just
+/// **The fix.** Right after the native view, this draws a hairline well
 /// outside the screen's edges. No pixel on screen changes, but the engine
-/// sees a draw as big as the screen, which touches every native view below.
-/// So the content painted after the native view gets an overlay over the
-/// same span, and all of it is painted there.
+/// sees a draw bigger than the screen, which touches every native view
+/// below. So the content painted after the native view gets an overlay over
+/// the same span, and all of it is painted there.
+///
+/// The draw is painted with the route's content, which is then moved
+/// without being painted again (a sheet sliding up, a page sliding in), so
+/// it keeps the place it had on screen when it was painted. It reaches two
+/// screen lengths past each edge, so it still covers the screen, and its
+/// edge stays off it, wherever the route moves within that (#205).
 ///
 /// A clip around the native view (a dialog with rounded corners, say) clips
 /// that draw too, so the view also draws it from the route's overlay, above
@@ -183,8 +189,9 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
   }
 }
 
-/// Draws a hairline just outside [screen]'s edges, in [box]'s coordinates:
-/// nothing on screen, but a draw as big as the screen for the engine.
+/// Draws a hairline two screen lengths outside [screen]'s edges, in [box]'s
+/// coordinates: nothing on screen, but a draw bigger than the screen for the
+/// engine, even after the route moves [box] without painting it again.
 void _drawScreenBridge(
   RenderBox box,
   PaintingContext context,
@@ -195,7 +202,7 @@ void _drawScreenBridge(
   if (toLocal.invert() == 0) return;
   final rect = MatrixUtils.transformRect(
     toLocal,
-    (Offset.zero & screen).inflate(4),
+    (Offset.zero & screen).inflate(4 + 2 * screen.longestSide),
   );
   context.canvas.drawRect(rect.shift(offset), _bridgePaint);
 }
