@@ -488,6 +488,7 @@ class _CNSliderState extends State<CNSlider> with ModalHideMixin<CNSlider> {
   void _onPlatformViewCreated(int id) {
     final channel = MethodChannel('CupertinoNativeSlider_$id');
     _channel = channel;
+    resetModalInteraction();
     _controller._attach(channel);
     channel.setMethodCallHandler(_onMethodCall);
     _cacheCurrentProps();

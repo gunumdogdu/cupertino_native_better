@@ -264,6 +264,7 @@ class _CNColorWellState extends State<CNColorWell>
   void _onPlatformViewCreated(int id) {
     final channel = MethodChannel('CupertinoNativeColorWell_$id');
     _channel = channel;
+    resetModalInteraction();
     channel.setMethodCallHandler(_onMethodCall);
     _cacheCurrentProps();
     _syncBrightnessIfNeeded();

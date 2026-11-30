@@ -88,6 +88,7 @@ void main() {
         (c) =>
             c.method != 'create' &&
             !c.method.endsWith(':setTransitioning') &&
+            !c.method.endsWith(':setInteractive') &&
             !c.method.endsWith(':setBrightness'),
       )
       .toList();

@@ -243,9 +243,8 @@ class CupertinoSearchBarPlatformView: NSObject, FlutterPlatformView {
             case "setInteractive":
                 if let args = call.arguments as? [String: Any],
                    let interactive = (args["interactive"] as? NSNumber)?.boolValue {
-                    NSLog("[CN SearchBar] setInteractive=\(interactive)")
-                    self._cnSetInteractiveRecursive(self.container, interactive)
-                    self._cnSetInteractiveRecursive(self.hostingController.view, interactive)
+                    self._cnSetInteractive(self.container, interactive)
+                    self._cnSetInteractive(self.hostingController.view, interactive)
                 }
                 result(nil)
             default:
@@ -258,10 +257,11 @@ class CupertinoSearchBarPlatformView: NSObject, FlutterPlatformView {
         return container
     }
 
-    private func _cnSetInteractiveRecursive(_ view: UIView?, _ interactive: Bool) {
-        guard let view = view else { return }
-        view.isUserInteractionEnabled = interactive
-        for sub in view.subviews { _cnSetInteractiveRecursive(sub, interactive) }
+    /// Turns this view's touches on or off. Not its subviews: turning them
+    /// back on would also turn on the ones UIKit keeps off, such as a button's
+    /// label and image, which would then take its taps (#124).
+    private func _cnSetInteractive(_ view: UIView?, _ interactive: Bool) {
+        view?.isUserInteractionEnabled = interactive
     }
 
     /// Toggle Issue #29 halo containment (container + hosting view).

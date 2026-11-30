@@ -266,6 +266,7 @@ class _CNStepperState extends State<CNStepper> with ModalHideMixin<CNStepper> {
   void _onPlatformViewCreated(int id) {
     final channel = MethodChannel('CupertinoNativeStepper_$id');
     _channel = channel;
+    resetModalInteraction();
     channel.setMethodCallHandler(_onMethodCall);
     _cacheCurrentProps();
     _syncBrightnessIfNeeded();

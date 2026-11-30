@@ -260,6 +260,7 @@ class _CNSwitchState extends State<CNSwitch> with ModalHideMixin<CNSwitch> {
   void _onPlatformViewCreated(int id) {
     final channel = MethodChannel('CupertinoNativeSwitch_$id');
     _channel = channel;
+    resetModalInteraction();
     _controller._attach(channel);
     channel.setMethodCallHandler(_onMethodCall);
     _cacheCurrentProps();

@@ -143,12 +143,50 @@ mixin ModalHideMixin<T extends StatefulWidget> on State<T> {
           _modalUp = newHide;
         });
       }
-      // TAPPING-FIX REVERT: the native setInteractive channel call and
-      // its caller _applyNativeInteractive are intentionally removed
-      // here. We want to isolate whether the visible blink/rebuild
-      // during sheet open/close is caused by the interaction-guard
-      // wrap or by the position-aware hide path itself.
+      _syncNativeInteractive();
     });
+  }
+
+  bool? _sentInteractive;
+
+  /// Stops the native view from taking touches while a modal is above its
+  /// route (#124, #43).
+  ///
+  /// The modal's barrier keeps touches from Flutter widgets under it, but
+  /// a native view still gets them where it lies under the barrier: a tap
+  /// on the barrier over a glass button sets off its press glow, and can
+  /// run its action. Turning the native view's user interaction off leaves
+  /// the widget tree as it is, so the view isn't created again, and its
+  /// touches go to Flutter, which gives them to the barrier.
+  ///
+  /// iOS only: there the platform view is in the window's view hierarchy
+  /// above Flutter's.
+  void _syncNativeInteractive() {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    // A view removed under the modal has no native view to tell; the one
+    // created after it is told by [resetModalInteraction].
+    if (isHiddenForModal) return;
+    final channel = platformViewChannel;
+    if (channel == null) return;
+    final interactive = !_modalAbove;
+    if (interactive == _sentInteractive) return;
+    _sentInteractive = interactive;
+    // `catchError`: a view being created again answers asynchronously with
+    // a MissingPluginException.
+    channel
+        .invokeMethod<void>('setInteractive', <String, Object?>{
+          'interactive': interactive,
+        })
+        .catchError((Object _) {});
+  }
+
+  /// Sends the interaction state to a newly created native view, which
+  /// starts out taking touches. Call from `onPlatformViewCreated`, once
+  /// [platformViewChannel] returns the new view's channel.
+  /// [HaloContainmentMixin.resetHaloContainment] calls it too.
+  void resetModalInteraction() {
+    _sentInteractive = true;
+    _syncNativeInteractive();
   }
 
   /// Returns a same-sized [SizedBox] placeholder when [isHiddenForModal] is
@@ -161,35 +199,13 @@ mixin ModalHideMixin<T extends StatefulWidget> on State<T> {
     return SizedBox(height: height, width: width);
   }
 
-  /// Wraps [liveChild] in a [Stack] with a transparent opaque [Listener]
-  /// on top while any modal is above the host route. The Listener actively
-  /// CLAIMS pointer events via Flutter's gesture arena, which is the only
-  /// reliable Dart-side way to keep a tap from being forwarded to the
-  /// native iOS PlatformView's gesture recognizers.
+  /// Returns [liveChild] unchanged; each widget calls it from build.
   ///
-  /// Why this, and not [AbsorbPointer]:
-  ///   `AbsorbPointer` marks the subtree non-hit-testable, but Flutter's
-  ///   iOS hybrid-composition gesture-forwarder uses its own delaying
-  ///   recognizers to ferry touches to the native UIView's
-  ///   `gestureRecognizers`. That path runs even when `AbsorbPointer`
-  ///   wraps the platform view, so on-device the native UIButton's press
-  ///   animation still fires and (sometimes) the action runs too. A
-  ///   Listener overlay sits as a sibling on top of the platform view in
-  ///   the widget tree and HANDLES `onPointerDown`. Once handled, Flutter
-  ///   considers the arena won and stops forwarding the gesture to the
-  ///   platform view.
-  ///
-  /// The native `setInteractive` channel call (which also fires from the
-  /// mixin) remains a belt-and-suspenders safety on top of this overlay,
-  /// in case future Flutter releases change platform-view dispatch.
-  ///
-  /// TAPPING-FIX REVERT: this method is currently a passthrough so we
-  /// can isolate the rebuild/blink issue. Each widget still calls it
-  /// from build, but it does nothing extra. The previous Stack +
-  /// IgnorePointer + Listener overlay (and its earlier AbsorbPointer
-  /// variant) caused widget-tree-shape changes that triggered platform-
-  /// view destroy/recreate on modal open/close. We'll reintroduce a
-  /// gesture guard only after the blink source is identified.
+  /// It used to wrap the platform view in a [Stack] with an [AbsorbPointer],
+  /// later a [Listener], on top while a modal was above. That changed the
+  /// widget tree's shape, which created the platform view again on modal
+  /// open and close. The native view's user interaction is turned off
+  /// instead (`setInteractive`), which changes nothing in the tree (#124).
   Widget wrapWithModalInteractionGuard(Widget liveChild) => liveChild;
 }
 
@@ -229,6 +245,11 @@ mixin ModalHideMixin<T extends StatefulWidget> on State<T> {
 /// holds their sheet mid-drag (#156). A widget that [ModalHideMixin]
 /// removed while the modal is up needs nothing.
 ///
+/// A dialog fades in and out, so the glow under it fades as the dialog
+/// does (`cutOpacity`), frame by frame, rather than being cut in the
+/// dialog's shape while the dialog is still clear: a press glow from the
+/// tap that opened it would end in a hard edge there (#124).
+///
 /// The glass view must not sit in a Flutter clip the size of the view (a
 /// `ClipRect` around it): under a scaled page the engine can't always tell
 /// that such a clip covers the view, and masks the view to its bounds,
@@ -246,14 +267,33 @@ mixin ModalHideMixin<T extends StatefulWidget> on State<T> {
 /// [resetHaloContainment] from `onPlatformViewCreated`, once
 /// [ModalHideMixin.platformViewChannel] returns the new view's channel. The
 /// native view must handle `setTransitioning` (`{active: bool, cuts:
-/// [[left, top, right, bottom], ...]}`, the cuts in its own coordinates and
-/// outside its bounds).
+/// [[left, top, right, bottom], ...], cutOpacity: double}`, the cuts in its
+/// own coordinates and outside its bounds, `cutOpacity` from 0 to 1 and 1
+/// when left out).
 mixin HaloContainmentMixin<T extends StatefulWidget> on ModalHideMixin<T> {
   ModalRoute<dynamic>? _hostRoute;
   Animation<double>? _routeAnimation;
   bool _pageAwaited = false;
   bool? _sentContainment;
   List<double> _sentCuts = const <double>[];
+  List<List<double>> _sentCutRects = const <List<double>>[];
+  double _sentCutOpacity = 1;
+
+  /// The dialog animations [_cutOpacity] reads, listened to so the cuts
+  /// follow each frame of their fade.
+  final Set<Animation<double>> _fadeAnimations = <Animation<double>>{};
+  bool _fadeFrameArmed = false;
+
+  /// Sends the cut opacity after the frame that draws the dialog where it is
+  /// now, not when its animation ticks: that frame reaches the screen later.
+  void _onFadeTick() {
+    if (_fadeFrameArmed) return;
+    _fadeFrameArmed = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fadeFrameArmed = false;
+      syncHaloContainment();
+    });
+  }
 
   /// How far past its bounds the glass can draw its glow and shadow.
   static const double _haloReach = 24;
@@ -270,10 +310,11 @@ mixin HaloContainmentMixin<T extends StatefulWidget> on ModalHideMixin<T> {
   bool get isHaloContained => _sentContainment ?? false;
 
   /// The containment now: clipped, or the global rect of what covers part of
-  /// the glow, or neither. Null to keep what was sent.
-  ({bool contained, Rect? cover})? _haloState() {
-    const full = (contained: false, cover: null);
-    const contained = (contained: true, cover: null);
+  /// the glow (`moving` when that is a page moving over or off this one), or
+  /// neither. Null to keep what was sent.
+  ({bool contained, Rect? cover, bool moving})? _haloState() {
+    const full = (contained: false, cover: null, moving: false);
+    const contained = (contained: true, cover: null, moving: false);
     final status = _routeAnimation?.status;
     final host = _hostRoute;
     if ((status == AnimationStatus.forward ||
@@ -310,7 +351,7 @@ mixin HaloContainmentMixin<T extends StatefulWidget> on ModalHideMixin<T> {
       final mine = _globalRect();
       if (mine == null) return _retryAfterFrame();
       return mine.inflate(_haloReach).overlaps(page)
-          ? (contained: false, cover: page)
+          ? (contained: false, cover: page, moving: true)
           : full;
     }
     _pageAwaited = false;
@@ -332,14 +373,53 @@ mixin HaloContainmentMixin<T extends StatefulWidget> on ModalHideMixin<T> {
     final mine = _globalRect();
     if (mine == null) return _retryAfterFrame();
     if (!mine.inflate(_haloReach).overlaps(sheet)) return full;
-    return _cutsSupported ? (contained: false, cover: sheet) : contained;
+    return _cutsSupported
+        ? (contained: false, cover: sheet, moving: false)
+        : contained;
+  }
+
+  /// How much of the glow the cuts hide, from 0 to 1: all of it under a
+  /// sheet or page, which comes in opaque. A dialog fades in and out, so
+  /// under it the glow fades as the dialog does, rather than being cut in
+  /// the dialog's shape while the dialog is still clear: a press glow from
+  /// the tap that opened it would end in a hard edge there (#124).
+  double _cutOpacity() {
+    final modals = CNTabBarRouteObserver.modalRoutes;
+    if (modals.length <= _mountDepth) return 1;
+    final top = modals.last;
+    if (top is! RawDialogRoute) return 1;
+    final animation = top.animation;
+    if (animation == null) return 1;
+    final t = Curves.easeInOut.transform(animation.value.clamp(0.0, 1.0));
+    return (t * 100).roundToDouble() / 100;
+  }
+
+  /// Listens to the animations of the dialogs above this widget, and to
+  /// nothing else.
+  void _watchFadeAnimations() {
+    final wanted = <Animation<double>>{};
+    if (_cutsSupported) {
+      for (final route in CNTabBarRouteObserver.modalRoutes.skip(_mountDepth)) {
+        final animation = route is RawDialogRoute ? route.animation : null;
+        if (animation != null) wanted.add(animation);
+      }
+    }
+    for (final animation in _fadeAnimations.difference(wanted)) {
+      animation.removeListener(_onFadeTick);
+    }
+    for (final animation in wanted.difference(_fadeAnimations)) {
+      animation.addListener(_onFadeTick);
+    }
+    _fadeAnimations
+      ..clear()
+      ..addAll(wanted);
   }
 
   bool _retryArmed = false;
 
   /// Keeps what was sent while this widget isn't laid out where it is now,
   /// and decides again after the frame (#159). Nothing sent yet: contained.
-  ({bool contained, Rect? cover})? _retryAfterFrame() {
+  ({bool contained, Rect? cover, bool moving})? _retryAfterFrame() {
     if (!_retryArmed) {
       _retryArmed = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -348,7 +428,9 @@ mixin HaloContainmentMixin<T extends StatefulWidget> on ModalHideMixin<T> {
       });
       WidgetsBinding.instance.ensureVisualUpdate();
     }
-    return _sentContainment == null ? (contained: true, cover: null) : null;
+    return _sentContainment == null
+        ? (contained: true, cover: null, moving: false)
+        : null;
   }
 
   /// The parts of [cover] (global) that lie past the glass view's bounds and
@@ -456,6 +538,10 @@ mixin HaloContainmentMixin<T extends StatefulWidget> on ModalHideMixin<T> {
     _routeAnimation?.removeStatusListener(_onRouteAnimationStatus);
     _routeAnimation = null;
     _hostRoute = null;
+    for (final animation in _fadeAnimations) {
+      animation.removeListener(_onFadeTick);
+    }
+    _fadeAnimations.clear();
     super.dispose();
   }
 
@@ -465,33 +551,58 @@ mixin HaloContainmentMixin<T extends StatefulWidget> on ModalHideMixin<T> {
   /// the last send.
   void syncHaloContainment() {
     if (!mounted) return;
+    _watchFadeAnimations();
     final channel = platformViewChannel;
     if (channel == null) return;
     final state = _haloState();
-    if (state == null) return;
-    final cover = state.cover;
-    final cuts = cover == null ? const <List<double>>[] : _cutsFor(cover);
+    final bool contained;
+    final List<List<double>> cuts;
+    final double cutOpacity;
+    if (state != null) {
+      contained = state.contained;
+      final cover = state.cover;
+      cuts = cover == null ? const <List<double>>[] : _cutsFor(cover);
+      // A page moving over or off this one comes in opaque.
+      cutOpacity = cover == null || state.moving ? 1 : _cutOpacity();
+    } else {
+      // Keep the containment that was sent; the cuts still follow the
+      // dialog's fade.
+      final sent = _sentContainment;
+      if (sent == null) return;
+      contained = sent;
+      cuts = _sentCutRects;
+      cutOpacity = cuts.isEmpty ? 1 : _cutOpacity();
+    }
     final flat = <double>[for (final c in cuts) ...c];
-    if (state.contained == _sentContainment && listEquals(flat, _sentCuts)) {
+    if (contained == _sentContainment &&
+        listEquals(flat, _sentCuts) &&
+        cutOpacity == _sentCutOpacity) {
       return;
     }
-    _sentContainment = state.contained;
+    _sentContainment = contained;
     _sentCuts = flat;
+    _sentCutRects = cuts;
+    _sentCutOpacity = cutOpacity;
     // Fire-and-forget from a listener. `catchError`, not try/catch, because
     // the error (e.g. MissingPluginException while the view is recreated)
     // arrives asynchronously.
     channel
         .invokeMethod<void>('setTransitioning', <String, Object?>{
-          'active': state.contained,
+          'active': contained,
           if (cuts.isNotEmpty) 'cuts': cuts,
+          if (cuts.isNotEmpty && cutOpacity < 1) 'cutOpacity': cutOpacity,
         })
         .catchError((Object _) {});
   }
 
-  /// Sends the current state to a newly created native view.
+  /// Sends the current state to a newly created native view, its
+  /// interaction state too ([ModalHideMixin.resetModalInteraction]).
   void resetHaloContainment() {
     _sentContainment = null;
     _sentCuts = const <double>[];
+    _sentCutRects = const <List<double>>[];
+    _sentCutOpacity = 1;
     syncHaloContainment();
+    resetModalInteraction();
   }
 }

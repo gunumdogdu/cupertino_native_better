@@ -464,6 +464,7 @@ class _CNPopUpButtonState<T> extends State<CNPopUpButton<T>>
   void _onPlatformViewCreated(int id) {
     final channel = MethodChannel('CupertinoNativePopUpButton_$id');
     _channel = channel;
+    resetModalInteraction();
     channel.setMethodCallHandler(_onMethodCall);
     _lastItemsSignature = _itemsSignature(context);
     _lastPath = _selectedPath;

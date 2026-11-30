@@ -313,6 +313,7 @@ class _CNSegmentedControlState extends State<CNSegmentedControl>
   void _onPlatformViewCreated(int id) {
     final channel = MethodChannel('CupertinoNativeSegmentedControl_$id');
     _channel = channel;
+    resetModalInteraction();
     channel.setMethodCallHandler(_onMethodCall);
     _cacheCurrentProps();
     _syncBrightnessIfNeeded();

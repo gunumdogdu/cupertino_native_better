@@ -375,6 +375,7 @@ class _CNPageControlState extends State<CNPageControl>
   void _onPlatformViewCreated(int id) {
     final channel = MethodChannel('CupertinoNativePageControl_$id');
     _channel = channel;
+    resetModalInteraction();
     channel.setMethodCallHandler(_onMethodCall);
     _cacheCurrentProps();
     _syncBrightnessIfNeeded();

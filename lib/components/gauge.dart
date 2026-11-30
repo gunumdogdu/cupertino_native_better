@@ -376,6 +376,7 @@ class _CNGaugeState extends State<CNGauge> with ModalHideMixin<CNGauge> {
   void _onPlatformViewCreated(int id) {
     final channel = MethodChannel('CupertinoNativeGauge_$id');
     _channel = channel;
+    resetModalInteraction();
     channel.setMethodCallHandler(_onMethodCall);
     _lastValue = _value;
     _lastConfig = _config(context);

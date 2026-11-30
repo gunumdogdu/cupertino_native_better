@@ -185,6 +185,7 @@ class _CNProgressIndicatorState extends State<CNProgressIndicator>
 
   void _onPlatformViewCreated(int id) {
     _channel = MethodChannel('CupertinoNativeProgressIndicator_$id');
+    resetModalInteraction();
     _lastValue = _value;
     _lastConfig = _config(context);
     _lastIsDark = ThemeHelper.isDark(context);

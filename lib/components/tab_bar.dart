@@ -2235,6 +2235,12 @@ class CNTabBarRouteObserver extends NavigatorObserver {
   static final Map<Route<dynamic>, AnimationStatusListener> _statusListeners =
       <Route<dynamic>, AnimationStatusListener>{};
   static final Set<Route<dynamic>> _animatingModals = <Route<dynamic>>{};
+
+  /// The modal routes counted in [anyModalDepth], oldest first. A route
+  /// stays in the list until its exit animation has finished, while its
+  /// barrier fades out.
+  static List<Route<dynamic>> get modalRoutes =>
+      List<Route<dynamic>>.unmodifiable(_trackedModals);
   static bool _measureArmed = false;
 
   static bool _isMoving(AnimationStatus status) =>

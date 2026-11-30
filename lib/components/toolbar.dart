@@ -1081,6 +1081,7 @@ class _CNToolbarState extends State<CNToolbar> with ModalHideMixin<CNToolbar> {
   void _onPlatformViewCreated(int id) {
     final channel = MethodChannel('CNToolbar_$id');
     _channel = channel;
+    resetModalInteraction();
     channel.setMethodCallHandler((call) async {
       final args = call.arguments;
       _onNativeEvent(call.method, args is Map ? args : const {});
