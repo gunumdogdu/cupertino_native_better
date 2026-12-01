@@ -14,6 +14,23 @@ import '../utils/slice_bridge.dart';
 import '../utils/theme_helper.dart';
 import 'popup_menu_button.dart';
 
+/// Holds back the `previewBuilder` picture by this long before it is sent
+/// to the native side, as a slow device would (#213). Only for the example
+/// app's test screen and for tests (it isn't exported); null in apps.
+Duration? debugContextMenuDetailDelay;
+
+/// [image] as raw pixels for the native side, which reads them faster than
+/// a PNG it would have to decode, and this side to encode (#213).
+Future<Map<String, Object>?> _encodePreview(ui.Image image) async {
+  final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  if (data == null) return null;
+  return {
+    'rgba': data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    'pixelWidth': image.width,
+    'pixelHeight': image.height,
+  };
+}
+
 /// Opens a native context menu for its [child]: a secondary click (right
 /// click, two-finger click) or a Control-click on macOS, a long press on iOS.
 ///
@@ -246,12 +263,10 @@ class CNContextMenuState extends State<CNContextMenu> {
     try {
       final ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 3.0;
       final image = await boundary.toImage(pixelRatio: ratio);
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      final pixels = await _encodePreview(image);
       image.dispose();
-      if (data == null) return;
-      await channel.invokeMethod<void>('setPreview', {
-        'png': data.buffer.asUint8List(),
-      });
+      if (pixels == null) return;
+      await channel.invokeMethod<void>('setPreview', pixels);
     } catch (_) {
       // Not painted yet, or the view is gone: no preview this time.
     }
@@ -312,11 +327,16 @@ class CNContextMenuState extends State<CNContextMenu> {
       final size = boundary.size;
       final ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 3.0;
       final image = await boundary.toImage(pixelRatio: ratio);
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      final pixels = await _encodePreview(image);
       image.dispose();
-      if (data != null && identical(channel, _previewChannel)) {
+      final delay = debugContextMenuDetailDelay;
+      if (delay != null) await Future<void>.delayed(delay);
+      // Not once the menu has closed: a later press would start with it.
+      if (pixels != null &&
+          identical(channel, _previewChannel) &&
+          _detailPortal.isShowing) {
         await channel.invokeMethod<void>('setDetailPreview', {
-          'png': data.buffer.asUint8List(),
+          ...pixels,
           'width': size.width,
           'height': size.height,
         });

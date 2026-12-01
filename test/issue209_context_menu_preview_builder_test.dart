@@ -1,3 +1,5 @@
+import 'package:cupertino_native_better/components/context_menu.dart'
+    show debugContextMenuDetailDelay;
 import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -201,9 +203,16 @@ void main() {
       final sent = named('setDetailPreview');
       expect(sent, isNotEmpty);
       final args = sent.last.arguments as Map;
-      expect(args['png'], isA<Uint8List>());
       expect(args['width'], screen.width - 32, reason: '16 on each side');
       expect(args['height'], 240.0);
+      // Raw pixels, which the native side reads without decoding (#213).
+      final ratio = tester.view.devicePixelRatio;
+      expect(args['pixelWidth'], ((screen.width - 32) * ratio).round());
+      expect(args['pixelHeight'], (240 * ratio).round());
+      expect(
+        (args['rgba'] as Uint8List).length,
+        (args['pixelWidth'] as int) * (args['pixelHeight'] as int) * 4,
+      );
 
       // The menu opens and closes: the widget comes down.
       await gesture.up();
@@ -355,5 +364,72 @@ void main() {
       [true, false],
     );
     await tearDownView(tester);
+  });
+
+  group('#213', () {
+    tearDown(() => debugContextMenuDetailDelay = null);
+
+    testWidgets('the child is sent as raw pixels too', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      listen(tester);
+      await pumpMenu(
+        tester,
+        previewBuilder: (_) => const SizedBox(
+          width: 200,
+          height: 200,
+          child: ColoredBox(color: Color(0xFF0B3B40)),
+        ),
+      );
+      final gesture = await press(tester);
+      final args = named('setPreview').last.arguments as Map;
+      final ratio = tester.view.devicePixelRatio;
+      expect(args['pixelWidth'], (300 * ratio).round());
+      expect(args['pixelHeight'], (120 * ratio).round());
+      expect(
+        (args['rgba'] as Uint8List).length,
+        (args['pixelWidth'] as int) * (args['pixelHeight'] as int) * 4,
+      );
+      await gesture.cancel();
+      await tearDownView(tester);
+    });
+
+    testWidgets(
+      'a picture drawn after the menu closed is not sent, so the next press '
+      "doesn't start with it",
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        listen(tester);
+        debugContextMenuDetailDelay = const Duration(milliseconds: 300);
+        await pumpMenu(
+          tester,
+          previewBuilder: (_) => const SizedBox(
+            key: detailKey,
+            width: 200,
+            height: 200,
+            child: ColoredBox(color: Color(0xFF0B3B40)),
+          ),
+        );
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byKey(childKey)),
+        );
+        await tester.pump();
+        expect(find.byKey(detailKey), findsOneWidget);
+        // Drawn and encoded (real time), then held back (the test's time).
+        for (var i = 0; i < 15; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
+        // The menu opens and closes before the picture is through.
+        await fromNative(tester, 'opened');
+        await gesture.up();
+        await fromNative(tester, 'closed');
+        await tester.pump(const Duration(milliseconds: 400));
+        await drain(tester);
+        expect(named('setDetailPreview'), isEmpty);
+        await tearDownView(tester);
+      },
+    );
   });
 }

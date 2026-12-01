@@ -16,12 +16,19 @@ import UIKit
 /// configuration's `previewProvider` gives a controller showing a picture of
 /// the widget the builder returned, at that widget's size.
 ///
+/// UIKit can ask for that controller before the picture has come in (the
+/// widget is built, drawn and sent after the finger goes down, which takes
+/// longer on a slower device). The controller then shows the child's
+/// picture at the child's size, and turns into the widget's picture, at its
+/// size, when that comes in (#213).
+///
 /// Channel `CNContextMenuPreview_<id>`:
 /// - Dart → native: `setMenu {menu}` (encoded by `encodePopupMenuEntries`),
-///   `setPreview {png}` (the child, drawn when the finger goes down),
-///   `setDetailPreview {png, width, height}` (the builder's widget, drawn
-///   off screen when the finger goes down), `setUsesDetailPreview {enabled}`,
-///   `setBrightness {isDark}`, `setCornerRadius {radius}`.
+///   `setPreview {rgba, pixelWidth, pixelHeight}` (the child, drawn when the
+///   finger goes down), `setDetailPreview {rgba, pixelWidth, pixelHeight,
+///   width, height}` (the builder's widget, drawn off screen when the finger
+///   goes down), `setUsesDetailPreview {enabled}`, `setBrightness {isDark}`,
+///   `setCornerRadius {radius}`. A picture is raw premultiplied RGBA pixels.
 /// - native → Dart: `selected {path}`, `opened`, `closed`.
 final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIContextMenuInteractionDelegate {
   private let channel: FlutterMethodChannel
@@ -69,27 +76,20 @@ final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIC
         self.menuLevel = (args?["menu"] as? [String: Any]).map { PopupMenuLevel(dict: $0) }
         result(nil)
       case "setPreview":
-        if let data = args?["png"] as? FlutterStandardTypedData, let image = UIImage(data: data.data) {
-          let width = self.container.bounds.width
-          let scale = width > 0 ? image.size.width / width : UIScreen.main.scale
-          self.previewImage.image = image.cgImage.map {
-            UIImage(cgImage: $0, scale: max(scale, 1), orientation: .up)
-          } ?? image
+        let width = self.container.bounds.width
+        if let image = Self.picture(args, pointWidth: width > 0 ? width : nil) {
+          self.previewImage.image = image
         }
         result(nil)
       case "setDetailPreview":
-        if let data = args?["png"] as? FlutterStandardTypedData, let image = UIImage(data: data.data),
-           let width = (args?["width"] as? NSNumber)?.doubleValue,
+        if let width = (args?["width"] as? NSNumber)?.doubleValue,
            let height = (args?["height"] as? NSNumber)?.doubleValue,
-           width > 0, height > 0 {
-          let scale = image.size.width / CGFloat(width)
-          let sized = image.cgImage.map {
-            UIImage(cgImage: $0, scale: max(scale, 1), orientation: .up)
-          } ?? image
-          self.detailImage = sized
+           width > 0, height > 0,
+           let image = Self.picture(args, pointWidth: CGFloat(width)) {
+          self.detailImage = image
           self.detailSize = CGSize(width: width, height: height)
-          // Drawn again while the menu is up (an image it shows came in).
-          self.detailController?.show(sized, size: self.detailSize)
+          // The menu is up already: its preview turns into this picture.
+          self.detailController?.show(image, size: self.detailSize)
         }
         result(nil)
       case "setUsesDetailPreview":
@@ -112,6 +112,33 @@ final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIC
 
   func view() -> UIView { container }
 
+  /// The picture in [args]: raw premultiplied RGBA pixels, at the scale that
+  /// makes it [pointWidth] wide (the screen's when nil).
+  private static func picture(_ args: [String: Any]?, pointWidth: CGFloat?) -> UIImage? {
+    guard let data = args?["rgba"] as? FlutterStandardTypedData,
+          let pixelWidth = (args?["pixelWidth"] as? NSNumber)?.intValue,
+          let pixelHeight = (args?["pixelHeight"] as? NSNumber)?.intValue,
+          pixelWidth > 0, pixelHeight > 0,
+          data.data.count >= pixelWidth * pixelHeight * 4,
+          let provider = CGDataProvider(data: data.data as CFData),
+          let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let cgImage = CGImage(
+            width: pixelWidth,
+            height: pixelHeight,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: pixelWidth * 4,
+            space: space,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: true,
+            intent: .defaultIntent
+          ) else { return nil }
+    let scale = pointWidth.map { CGFloat(pixelWidth) / $0 } ?? UIScreen.main.scale
+    return UIImage(cgImage: cgImage, scale: max(scale, 1), orientation: .up)
+  }
+
   deinit {
     channel.setMethodCallHandler(nil)
   }
@@ -124,9 +151,9 @@ final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIC
   ) -> UIContextMenuConfiguration? {
     guard let level = menuLevel else { return nil }
     let scale = container.window?.screen.scale ?? UIScreen.main.scale
-    // UIKit asks for the controller as the menu comes up, well after this
-    // (the picture is drawn when the finger goes down); with no picture by
-    // then it gets nil, and the child itself lifts.
+    // UIKit asks for the controller as the menu comes up, after this (the
+    // picture is drawn when the finger goes down). If the picture hasn't
+    // come in by then, the controller starts with the child's (#213).
     let provider: UIContextMenuContentPreviewProvider? =
       usesDetailPreview ? { [weak self] in self?.makeDetailController() } : nil
     return UIContextMenuConfiguration(identifier: nil, previewProvider: provider) { [weak self] _ in
@@ -138,10 +165,16 @@ final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIC
   }
 
   private func makeDetailController() -> UIViewController? {
-    guard let image = detailImage else { return nil }
     let controller = CNContextMenuDetailPreviewController(cornerRadius: cornerRadius)
     controller.overrideUserInterfaceStyle = container.overrideUserInterfaceStyle
-    controller.show(image, size: detailSize)
+    if let image = detailImage {
+      controller.show(image, size: detailSize)
+    } else if let child = previewImage.image, container.bounds.width > 0 {
+      // Not drawn yet: the child, until `setDetailPreview` brings it.
+      controller.show(child, size: container.bounds.size)
+    } else {
+      return nil
+    }
     detailController = controller
     return controller
   }
@@ -221,6 +254,8 @@ final class CNContextMenuDetailPreviewController: UIViewController {
   func show(_ image: UIImage, size: CGSize) {
     loadViewIfNeeded()
     imageView.image = image
+    // On screen already (the child until the picture came in, #213): UIKit
+    // animates the preview to the new size.
     preferredContentSize = size
   }
 }
