@@ -51,12 +51,47 @@ import 'package:flutter/scheduler.dart';
 ///    with B.
 ///  * **After:** every box and bar is painted at every step, in the sheet
 ///    too.
+///
+/// ### Native views under a clip (follow-up)
+///
+/// @LucasLau00 found that content still went missing when B's native views
+/// sit inside a clip: an `AppBar` (it clips its toolbar), a scroll view, a
+/// `Container` with a clip, and a horizontally scrolling row of native
+/// chips that has to keep its clip. The hairline drawn after a native view
+/// is clipped too, so it no longer reaches page A's native views.
+///
+/// **Clip on B** picks the case (dart-define `CLIP=rect` or `CLIP=chips`
+/// for AUTO). Both add a native **Done** button at the end of B, so the
+/// yellow box sits between two native views, as a title between an app
+/// bar's back button and its actions does:
+///
+///  * **ClipRect:** the blue box with its counter is inside a `ClipRect`.
+///  * **Chip row:** a horizontally scrolling row of glass `CNButton`s,
+///    with its clip, comes before the yellow box.
+///
+///  * **Before (2.16.0):** the yellow box is missing during the push, the
+///    swipe and the pop (and the magenta and green boxes with ClipRect).
+///  * **After:** every box is painted at every step. An empty native view
+///    that covers the screen now goes right before each native view while
+///    it bridges; the engine measures it without its clips.
+enum Issue205Clip {
+  /// No clip around B's native views.
+  none,
+
+  /// The counter inside a `ClipRect`.
+  rect,
+
+  /// A horizontally scrolling row of native chips.
+  chips,
+}
+
 class Issue205OpaqueRouteSliceTestPage extends StatefulWidget {
   /// Creates the #205 test page.
   const Issue205OpaqueRouteSliceTestPage({
     super.key,
     this.autoCycle = false,
     this.many = false,
+    this.clip = Issue205Clip.none,
   });
 
   /// Pushes, swipes and pops page B and opens the sheet by itself, printing
@@ -65,6 +100,9 @@ class Issue205OpaqueRouteSliceTestPage extends StatefulWidget {
 
   /// Starts with the ten `CNSwitch` rows on page B.
   final bool many;
+
+  /// Starts with B's native views under this clip.
+  final Issue205Clip clip;
 
   @override
   State<Issue205OpaqueRouteSliceTestPage> createState() =>
@@ -75,6 +113,7 @@ class _Issue205OpaqueRouteSliceTestPageState
     extends State<Issue205OpaqueRouteSliceTestPage> {
   double _value = 0.5;
   late bool _many = widget.many;
+  late Issue205Clip _clip = widget.clip;
 
   final List<FrameTiming> _timings = [];
   bool _recording = false;
@@ -121,7 +160,7 @@ class _Issue205OpaqueRouteSliceTestPageState
 
   Route<void> _route(Duration duration) => _SlowPageRoute(
     duration: duration,
-    builder: (_) => _PageB(many: _many),
+    builder: (_) => _PageB(many: _many, clip: _clip),
   );
 
   Future<void> _openSheet() => showCupertinoModalPopup<void>(
@@ -275,6 +314,18 @@ class _Issue205OpaqueRouteSliceTestPageState
                 ],
               ),
             ),
+            const SizedBox(height: 8),
+            const Text('Clip on B'),
+            const SizedBox(height: 6),
+            CupertinoSlidingSegmentedControl<Issue205Clip>(
+              groupValue: _clip,
+              onValueChanged: (v) => setState(() => _clip = v ?? _clip),
+              children: const {
+                Issue205Clip.none: Text('None'),
+                Issue205Clip.rect: Text('ClipRect'),
+                Issue205Clip.chips: Text('Chip row'),
+              },
+            ),
             const Spacer(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -303,9 +354,10 @@ class _SlowPageRoute extends CupertinoPageRoute<void> {
 
 /// Page B: a blue box with a native counter, then boxes painted after it.
 class _PageB extends StatefulWidget {
-  const _PageB({required this.many});
+  const _PageB({required this.many, required this.clip});
 
   final bool many;
+  final Issue205Clip clip;
 
   @override
   State<_PageB> createState() => _PageBState();
@@ -320,52 +372,85 @@ class _PageBState extends State<_PageB> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: 360,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: Container(color: const Color(0xFF0000FF)),
-                ),
-                // The native view, painted before the boxes below.
-                Positioned(
-                  right: 15,
-                  bottom: 16,
-                  child: IgnorePointer(
-                    child: CNButton(
-                      label: '1/20',
-                      onPressed: () {},
-                      autoHideOnModal: false,
-                      config: const CNButtonConfig(
-                        interaction: false,
-                        shrinkWrap: true,
-                        minHeight: 25,
-                        labelFontSize: 14,
+          _clipped(
+            widget.clip == Issue205Clip.rect,
+            SizedBox(
+              height: 360,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Container(color: const Color(0xFF0000FF)),
+                  ),
+                  // The native view, painted before the boxes below.
+                  Positioned(
+                    right: 15,
+                    bottom: 16,
+                    child: IgnorePointer(
+                      child: CNButton(
+                        label: '1/20',
+                        onPressed: () {},
+                        autoHideOnModal: false,
+                        config: const CNButtonConfig(
+                          interaction: false,
+                          shrinkWrap: true,
+                          minHeight: 25,
+                          labelFontSize: 14,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Positioned(
-                  left: 15,
-                  bottom: 16,
-                  child: Container(
-                    width: 90,
-                    height: 24,
-                    color: const Color(0xFFFF00FF),
+                  Positioned(
+                    left: 15,
+                    bottom: 16,
+                    child: Container(
+                      width: 90,
+                      height: 24,
+                      color: const Color(0xFFFF00FF),
+                    ),
                   ),
-                ),
-                Positioned(
-                  left: 15,
-                  bottom: 56,
-                  child: Container(
-                    width: 110,
-                    height: 10,
-                    color: const Color(0xFF00FF00),
+                  Positioned(
+                    left: 15,
+                    bottom: 56,
+                    child: Container(
+                      width: 110,
+                      height: 10,
+                      color: const Color(0xFF00FF00),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
+          if (widget.clip == Issue205Clip.chips)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(15, 12, 15, 0),
+              child: Row(
+                children: [
+                  for (final label in [
+                    'All',
+                    'Recent',
+                    'Shared',
+                    'Saved',
+                    'Archived',
+                    'Drafts',
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: CNButton(
+                        label: label,
+                        onPressed: () {},
+                        autoHideOnModal: false,
+                        config: const CNButtonConfig(
+                          style: CNButtonStyle.glass,
+                          shrinkWrap: true,
+                          minHeight: 32,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.all(15),
             child: Container(
@@ -406,10 +491,28 @@ class _PageBState extends State<_PageB> {
                   ],
                 ),
               ),
+          // A native view after the yellow box: it sits between two.
+          if (widget.clip != Issue205Clip.none)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(15, 12, 15, 0),
+              child: CNButton(
+                label: 'Done',
+                onPressed: () {},
+                autoHideOnModal: false,
+                config: const CNButtonConfig(
+                  style: CNButtonStyle.glass,
+                  shrinkWrap: true,
+                  minHeight: 32,
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
+
+  Widget _clipped(bool clip, Widget child) =>
+      clip ? ClipRect(child: child) : child;
 }
 
 /// A sheet with three native switches, each followed by a box.

@@ -97,6 +97,7 @@ import 'demos/issue198_glass_group_safe_area_test.dart';
 import 'demos/issue199_scroll_edge_appearance_test.dart';
 import 'demos/issue201_glass_group_spacing_test.dart';
 import 'demos/issue205_opaque_route_slice_test.dart';
+import 'demos/issue205_stacked_pages_block_test.dart';
 import 'demos/issue209_context_menu_preview_builder_test.dart';
 import 'demos/issue211_cupertino_ui_theme_test.dart';
 import 'demos/issue192_search_bar_sheet_paint_test.dart';
@@ -1741,6 +1742,22 @@ class HomePage extends StatelessWidget {
                       CupertinoPageRoute(
                         builder: (_) =>
                             const Issue205OpaqueRouteSliceTestPage(),
+                      ),
+                    );
+                  },
+                ),
+                CupertinoListTile(
+                  title: Text('#205: Native views under a clip'),
+                  leading: CNIcon(
+                    symbol: CNSymbol('scissors', color: accentColor),
+                  ),
+                  trailing: CupertinoListTileChevron(),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      CupertinoPageRoute(
+                        fullscreenDialog: true,
+                        builder: (_) =>
+                            const Issue205StackedPagesBlockTestPage(),
                       ),
                     );
                   },

@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:cupertino_native_better/components/context_menu.dart'
+    show debugContextMenuDetailDelay;
 import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:flutter/cupertino.dart';
 
@@ -25,6 +27,21 @@ import 'package:flutter/cupertino.dart';
 ///  * **Plain** (no builder): the card itself lifts, as since #138.
 ///
 /// A tap on any tile still reaches it (the tap counter goes up).
+///
+/// ### #213: slow device
+///
+/// Issue: https://github.com/gunumdogdu/cupertino_native_better/issues/213
+/// Reported by @MarnoDev.
+///
+/// On a slower phone the builder's picture can reach the native side after
+/// UIKit has asked for the preview. The preview then fell back to the
+/// child, at random from one press to the next. **Slow device** holds the
+/// picture back by 1.5 s, so it is late on every press:
+///
+///  * **Before (2.16.0):** Activity, Focus and Late lift only the tile, as
+///    Plain does.
+///  * **After:** the tile lifts, and turns into the card when its picture
+///    comes in, on every press.
 class Issue209ContextMenuPreviewBuilderTestPage extends StatefulWidget {
   const Issue209ContextMenuPreviewBuilderTestPage({super.key});
 
@@ -37,6 +54,13 @@ class _Issue209ContextMenuPreviewBuilderTestPageState
     extends State<Issue209ContextMenuPreviewBuilderTestPage> {
   String _status = '—';
   int _taps = 0;
+  bool _slow = debugContextMenuDetailDelay != null;
+
+  @override
+  void dispose() {
+    debugContextMenuDetailDelay = null;
+    super.dispose();
+  }
 
   static const _items = <CNPopupMenuEntry>[
     CNPopupMenuItem(label: 'Open', icon: CNSymbol('arrow.up.right.square')),
@@ -147,6 +171,23 @@ class _Issue209ContextMenuPreviewBuilderTestPageState
                     onSelected: (p) => setState(() => _status = 'plain $p'),
                     child: _tile('Plain', '12', CupertinoColors.systemPink),
                   ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Slow device (#213): picture 1.5 s late'),
+                ),
+                CupertinoSwitch(
+                  value: _slow,
+                  onChanged: (v) => setState(() {
+                    _slow = v;
+                    debugContextMenuDetailDelay = v
+                        ? const Duration(milliseconds: 1500)
+                        : null;
+                  }),
                 ),
               ],
             ),

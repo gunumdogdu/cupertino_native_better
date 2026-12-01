@@ -236,6 +236,8 @@
 
 import 'dart:async';
 
+import 'package:cupertino_native_better/components/context_menu.dart'
+    show debugContextMenuDetailDelay;
 import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart'
@@ -280,6 +282,7 @@ import 'demos/tab_bar_demo.dart';
 import 'demos/pop_up_button.dart';
 import 'demos/gauge.dart';
 import 'demos/issue124_button_dialog_halo_test.dart';
+import 'demos/issue43_glass_interactable_under_modal_test.dart';
 import 'demos/issue126_search_bar_controller_test.dart';
 import 'demos/issue127_popover_present_after_test.dart';
 import 'demos/issue128_floating_island_resize_test.dart';
@@ -327,6 +330,7 @@ import 'demos/issue198_glass_group_safe_area_test.dart';
 import 'demos/issue199_scroll_edge_appearance_test.dart';
 import 'demos/issue201_glass_group_spacing_test.dart';
 import 'demos/issue205_opaque_route_slice_test.dart';
+import 'demos/issue205_stacked_pages_block_test.dart';
 import 'demos/context_menu.dart';
 import 'demos/issue209_context_menu_preview_builder_test.dart';
 import 'demos/issue211_cupertino_ui_theme_test.dart';
@@ -422,6 +426,9 @@ class _ProbeApp extends StatelessWidget {
         label: _label,
         autoCycle: true,
       );
+    }
+    if (_probe == 'issue43') {
+      return const Issue43GlassInteractableUnderModalTestPage();
     }
     if (_probe == 'issue124') {
       return const Issue124ButtonDialogHaloTestPage(autoCycle: _auto);
@@ -600,15 +607,28 @@ class _ProbeApp extends StatelessWidget {
       return const Issue201GlassGroupSpacingTestPage(autoCycle: _auto);
     }
     if (_probe == 'issue205') {
-      return const Issue205OpaqueRouteSliceTestPage(
+      return Issue205OpaqueRouteSliceTestPage(
         autoCycle: _auto,
-        many: bool.fromEnvironment('MANY'),
+        many: const bool.fromEnvironment('MANY'),
+        clip: Issue205Clip.values.byName(
+          const String.fromEnvironment('CLIP', defaultValue: 'none'),
+        ),
+      );
+    }
+    if (_probe == 'issue205b') {
+      return const Issue205StackedPagesBlockTestPage(
+        autoCycle: _auto,
+        clipNone: bool.fromEnvironment('CLIPNONE'),
+        chips: bool.fromEnvironment('CHIPS'),
       );
     }
     if (_probe == 'contextmenu') {
       return const ContextMenuDemoPage();
     }
     if (_probe == 'issue209') {
+      if (const bool.fromEnvironment('SLOW')) {
+        debugContextMenuDetailDelay = const Duration(milliseconds: 1500);
+      }
       return const Issue209ContextMenuPreviewBuilderTestPage();
     }
     if (_probe == 'issue211') {
