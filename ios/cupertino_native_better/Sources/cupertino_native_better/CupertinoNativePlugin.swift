@@ -111,6 +111,9 @@ public class CupertinoNativePlugin: NSObject, FlutterPlugin {
 
     // The system scroll edge effect over Flutter content (#150, iOS 26+)
     registrar.register(CNScrollEdgeEffectFactory(messenger: registrar.messenger()), withId: "CNScrollEdgeEffect")
+
+    // The empty view CNSliceBridge places before a native view (#205)
+    registrar.register(CNSliceSentinelFactory(), withId: "CNSliceSentinel")
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {

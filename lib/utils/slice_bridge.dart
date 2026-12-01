@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// Keeps the Flutter content a modal paints after a native view of its own
@@ -33,11 +36,16 @@ import 'package:flutter/widgets.dart';
 /// screen lengths past each edge, so it still covers the screen, and its
 /// edge stays off it, wherever the route moves within that (#205).
 ///
-/// A clip around the native view (a dialog with rounded corners, say) clips
-/// that draw too, so the view also draws it from the route's overlay, above
-/// the whole route and outside every clip. That reaches the content after
-/// the route's last native view; content between two native views inside
-/// such a clip relies on the clipped draw.
+/// A clip around the native view (an `AppBar`, a scroll view, a dialog with
+/// rounded corners) clips that draw too, so it no longer reaches the native
+/// views under the route. So, right before the native view, this also
+/// places an empty native view that covers the screen (#205). The engine
+/// measures a native view without its clips, and everything painted after
+/// it touches it, so all of it is painted in an overlay, clip or not. The
+/// view is created the first time it is needed (the hairline covers the
+/// frames until then) and kept until this widget goes. The hairline is
+/// also drawn from the route's overlay, above the whole route and outside
+/// every clip.
 ///
 /// It draws only on iOS, in a modal route that shows the page under it: one
 /// that isn't [ModalRoute.opaque], or an opaque one while it or the route
@@ -111,6 +119,31 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
   OverlayPortalController? _portal;
   bool _portalDecided = false;
 
+  /// The empty native view placed before the view while it bridges,
+  /// created the first time it does.
+  UiKitViewController? _sentinel;
+  bool _sentinelRequested = false;
+
+  void _createSentinel() {
+    _sentinelRequested = true;
+    final id = platformViewsRegistry.getNextPlatformViewId();
+    PlatformViewsService.initUiKitView(
+          id: id,
+          viewType: 'CNSliceSentinel',
+          layoutDirection: TextDirection.ltr,
+        )
+        .then((controller) {
+          if (!mounted) {
+            controller.dispose();
+            return;
+          }
+          setState(() => _sentinel = controller);
+        })
+        .catchError((Object _) {
+          // No native side (a test, an older build): the hairline alone.
+        });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -144,6 +177,8 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
 
   @override
   void dispose() {
+    _sentinel?.dispose();
+    _sentinel = null;
     _watchAnimations(null);
     CNSliceBridge._changes.removeListener(_onChanged);
     CNSliceBridge._live.remove(this);
@@ -173,9 +208,14 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
         ? Size.zero
         : view.physicalSize / view.devicePixelRatio;
     final bridges = _bridges && !screen.isEmpty;
+    if (bridges && !_sentinelRequested) {
+      _sentinelRequested = true;
+      scheduleMicrotask(_createSentinel);
+    }
     final Widget child = _SliceBridge(
       bridges: bridges,
       screen: screen,
+      sentinelId: bridges ? _sentinel?.id : null,
       child: widget.child,
     );
     final portal = _portal;
@@ -189,6 +229,19 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
   }
 }
 
+/// [screen] reaching two screen lengths past each edge, in [box]'s
+/// coordinates: it still covers the screen, and its edge stays off it, after
+/// the route moves [box] without painting it again. Null when [box] can't
+/// be mapped to the screen.
+Rect? _screenRectIn(RenderBox box, Size screen) {
+  final toLocal = box.getTransformTo(null);
+  if (toLocal.invert() == 0) return null;
+  return MatrixUtils.transformRect(
+    toLocal,
+    (Offset.zero & screen).inflate(4 + 2 * screen.longestSide),
+  );
+}
+
 /// Draws a hairline two screen lengths outside [screen]'s edges, in [box]'s
 /// coordinates: nothing on screen, but a draw bigger than the screen for the
 /// engine, even after the route moves [box] without painting it again.
@@ -198,12 +251,8 @@ void _drawScreenBridge(
   Offset offset,
   Size screen,
 ) {
-  final toLocal = box.getTransformTo(null);
-  if (toLocal.invert() == 0) return;
-  final rect = MatrixUtils.transformRect(
-    toLocal,
-    (Offset.zero & screen).inflate(4 + 2 * screen.longestSide),
-  );
+  final rect = _screenRectIn(box, screen);
+  if (rect == null) return;
   context.canvas.drawRect(rect.shift(offset), _bridgePaint);
 }
 
@@ -216,15 +265,20 @@ class _SliceBridge extends SingleChildRenderObjectWidget {
   const _SliceBridge({
     required this.bridges,
     required this.screen,
+    required this.sentinelId,
     required super.child,
   });
 
   final bool bridges;
   final Size screen;
+  final int? sentinelId;
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderSliceBridge(bridges: bridges, screen: screen);
+  RenderObject createRenderObject(BuildContext context) => _RenderSliceBridge(
+    bridges: bridges,
+    screen: screen,
+    sentinelId: sentinelId,
+  );
 
   @override
   void updateRenderObject(
@@ -233,14 +287,26 @@ class _SliceBridge extends SingleChildRenderObjectWidget {
   ) {
     renderObject
       ..bridges = bridges
-      ..screen = screen;
+      ..screen = screen
+      ..sentinelId = sentinelId;
   }
 }
 
 class _RenderSliceBridge extends RenderProxyBox {
-  _RenderSliceBridge({required bool bridges, required Size screen})
-    : _bridges = bridges,
-      _screen = screen;
+  _RenderSliceBridge({
+    required bool bridges,
+    required Size screen,
+    required int? sentinelId,
+  }) : _bridges = bridges,
+       _screen = screen,
+       _sentinelId = sentinelId;
+
+  int? _sentinelId;
+  set sentinelId(int? value) {
+    if (value == _sentinelId) return;
+    _sentinelId = value;
+    markNeedsPaint();
+  }
 
   bool _bridges;
   set bridges(bool value) {
@@ -258,6 +324,17 @@ class _RenderSliceBridge extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
+    final sentinel = _sentinelId;
+    if (_bridges && sentinel != null && child != null) {
+      // Right before the native view, covering the screen whatever clips
+      // it: everything painted after it touches it.
+      final rect = _screenRectIn(this, _screen);
+      if (rect != null) {
+        context.addLayer(
+          PlatformViewLayer(rect: rect.shift(offset), viewId: sentinel),
+        );
+      }
+    }
     super.paint(context, offset);
     // After the native view: in the content painted after it.
     if (_bridges) _drawScreenBridge(this, context, offset, _screen);

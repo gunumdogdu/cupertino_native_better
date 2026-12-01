@@ -4,6 +4,7 @@ import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:cupertino_native_better/utils/slice_bridge.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -309,4 +310,140 @@ void main() {
     },
     skip: skip,
   );
+
+  group('native views under a clip (follow-up)', () {
+    /// The native views in the scene, in paint order, with their rects on
+    /// screen.
+    List<({int id, Rect rect})> platformViews(WidgetTester tester) {
+      final out = <({int id, Rect rect})>[];
+      void walk(Layer? layer, Matrix4 transform) {
+        for (var child = layer; child != null; child = child.nextSibling) {
+          var m = transform;
+          if (child is OffsetLayer && child.offset != Offset.zero) {
+            m = m.clone()
+              ..translateByDouble(child.offset.dx, child.offset.dy, 0, 1);
+          }
+          if (child is TransformLayer && child.transform != null) {
+            m = m.clone()..multiply(child.transform!);
+          }
+          if (child is PlatformViewLayer) {
+            out.add((
+              id: child.viewId,
+              rect: MatrixUtils.transformRect(m, child.rect),
+            ));
+          }
+          if (child is ContainerLayer) walk(child.firstChild, m);
+        }
+      }
+
+      final root = tester.binding.renderViews.first.debugLayer;
+      final dpr = tester.view.devicePixelRatio;
+      walk(root, Matrix4.diagonal3Values(1 / dpr, 1 / dpr, 1));
+      return out;
+    }
+
+    Rect screen(WidgetTester tester) =>
+        Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
+
+    bool covers(Rect outer, Rect inner) =>
+        outer.left <= inner.left &&
+        outer.top <= inner.top &&
+        outer.right >= inner.right &&
+        outer.bottom >= inner.bottom;
+
+    /// Records the native views created, by id.
+    Map<int, String> recordCreates(WidgetTester tester, List<int> disposed) {
+      final created = <int, String>{};
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform_views,
+        (call) async {
+          final args = call.arguments;
+          if (call.method == 'create' && args is Map) {
+            created[args['id'] as int] = args['viewType'] as String;
+          }
+          if (call.method == 'dispose') disposed.add(args as int);
+          return null;
+        },
+      );
+      return created;
+    }
+
+    testWidgets(
+      'a native view inside a clip gets a native view covering the screen '
+      'right before it while its route slides, reused, and gone at rest',
+      (tester) async {
+        final navigator = await pumpPage(tester, count: 2);
+        final disposed = <int>[];
+        final created = recordCreates(tester, disposed);
+        push(navigator);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 50));
+
+        final views = platformViews(tester);
+        final sentinels = created.entries
+            .where((e) => e.value == 'CNSliceSentinel')
+            .map((e) => e.key)
+            .toList();
+        expect(sentinels, hasLength(1), reason: 'only the pushed view bridges');
+        final at = views.indexWhere((v) => v.id == sentinels.single);
+        expect(at, greaterThanOrEqualTo(0));
+        // It covers the screen, though the switch sits in a clipping Stack.
+        expect(covers(views[at].rect, screen(tester)), isTrue);
+        // Right before the pushed switch.
+        final next = views[at + 1];
+        expect(created[next.id], 'CupertinoNativeSwitch');
+        expect(
+          tester
+              .getRect(
+                find.descendant(
+                  of: find.byKey(pushedKey),
+                  matching: find.byType(CNSwitch),
+                ),
+              )
+              .overlaps(next.rect),
+          isTrue,
+        );
+
+        // At rest the page under isn't painted: no sentinel.
+        await settle(tester);
+        expect(
+          platformViews(tester).where((v) => v.id == sentinels.single),
+          isEmpty,
+        );
+
+        // Mid-pop it is back, without being created again.
+        navigator.currentState!.pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(
+          platformViews(tester).where((v) => v.id == sentinels.single),
+          hasLength(1),
+        );
+        expect(
+          created.values.where((t) => t == 'CNSliceSentinel'),
+          hasLength(1),
+        );
+
+        // Gone with its view.
+        await settle(tester);
+        expect(disposed, contains(sentinels.single));
+        await close(tester);
+      },
+      skip: skip,
+    );
+
+    testWidgets('no native view is added over a single live view', (
+      tester,
+    ) async {
+      final navigator = await pumpPage(tester, count: 1);
+      final created = recordCreates(tester, <int>[]);
+      push(navigator);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(created.values, isNot(contains('CNSliceSentinel')));
+      await settle(tester);
+      await close(tester);
+    }, skip: skip);
+  });
 }
