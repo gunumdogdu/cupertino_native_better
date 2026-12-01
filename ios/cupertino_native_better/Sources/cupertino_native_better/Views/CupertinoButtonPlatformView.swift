@@ -20,6 +20,9 @@ class CupertinoButtonPlatformView: NSObject, FlutterPlatformView {
   /// The SwiftUI button before any accessibility label is applied, so the
   /// label can be changed or removed later.
   private var swiftUIBase: AnyView?
+  /// Set while a modal is above the button: the SwiftUI glass stops being
+  /// interactive (#124).
+  private let glassBlock = CNGlassModalBlock()
   private var makeRound: Bool = false
   // Issue #40: optional label-style overrides applied via attributedTitle.
   private var labelFontFamily: String? = nil
@@ -383,6 +386,7 @@ class CupertinoButtonPlatformView: NSObject, FlutterPlatformView {
           self._cnSetInteractive(self.container, interactive)
           self._cnSetInteractive(self.hostingController?.view, interactive)
           self._cnSetInteractive(self.button, interactive)
+          if self.glassBlock.blocked == interactive { self.glassBlock.blocked = !interactive }
         }
         result(nil)
       case "setTransitioning":
@@ -931,6 +935,7 @@ class CupertinoButtonPlatformView: NSObject, FlutterPlatformView {
       let glassEffectInteractive: Bool
       let config: GlassButtonConfig
       let badgeCount: Int?
+      @ObservedObject var block: CNGlassModalBlock
 
       var body: some View {
         GlassButtonSwiftUI(
@@ -943,11 +948,11 @@ class CupertinoButtonPlatformView: NSObject, FlutterPlatformView {
           isRound: isRound,
           style: style,
           isEnabled: isEnabled,
-          isInteractive: isInteractive,
+          isInteractive: isInteractive && !block.blocked,
           onPressed: onPressed,
           glassEffectUnionId: glassEffectUnionId,
           glassEffectId: glassEffectId,
-          glassEffectInteractive: glassEffectInteractive,
+          glassEffectInteractive: glassEffectInteractive && !block.blocked,
           namespace: namespace,
           config: config,
           badgeCount: badgeCount
@@ -973,7 +978,8 @@ class CupertinoButtonPlatformView: NSObject, FlutterPlatformView {
       glassEffectId: glassEffectId,
       glassEffectInteractive: glassEffectInteractive,
       config: config,
-      badgeCount: badgeCount
+      badgeCount: badgeCount,
+      block: glassBlock
     )
     
     let base = AnyView(swiftUIButton)

@@ -195,3 +195,10 @@ struct AnyShape: Shape {
   }
 }
 
+/// Set while a modal is above a SwiftUI glass button (`setInteractive`).
+/// Turning off the views' touches isn't enough: iOS 26's interactive glass
+/// plays its press from touches the views never get, so the glass stops
+/// being interactive too (#124).
+final class CNGlassModalBlock: ObservableObject {
+  @Published var blocked = false
+}

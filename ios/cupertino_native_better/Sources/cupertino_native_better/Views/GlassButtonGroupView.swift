@@ -9,6 +9,11 @@ class GlassButtonGroupViewModel: ObservableObject {
   @Published var spacing: CGFloat = 8.0
   /// Set by the caller, or nil for the default; see `effectiveSpacingForGlass`.
   @Published var spacingForGlass: CGFloat? = nil
+  /// True while a modal is above the group (`setInteractive`). Turning off
+  /// the views' touches isn't enough: iOS 26's interactive glass plays its
+  /// press from touches the views never get, so the glass stops being
+  /// interactive too (#124).
+  @Published var blocked = false
 
   func updateButton(at index: Int, with buttonData: GlassButtonData) {
     guard index >= 0 && index < buttons.count else { return }
@@ -50,11 +55,11 @@ struct GlassButtonGroupSwiftUI: View {
       isRound: button.isRound,
       style: button.style,
       isEnabled: button.isEnabled,
-      isInteractive: button.isInteractive,
+      isInteractive: button.isInteractive && !viewModel.blocked,
       onPressed: button.isPopup ? {} : button.onPressed,
       glassEffectUnionId: button.glassEffectUnionId,
       glassEffectId: button.glassEffectId,
-      glassEffectInteractive: button.glassEffectInteractive,
+      glassEffectInteractive: button.glassEffectInteractive && !viewModel.blocked,
       namespace: namespace,
       config: button.config,
       badgeCount: nil
@@ -583,6 +588,7 @@ class GlassButtonGroupPlatformView: NSObject, FlutterPlatformView {
            let interactive = (args["interactive"] as? NSNumber)?.boolValue {
           self._cnSetInteractive(self.container, interactive)
           self._cnSetInteractive(self.hostingController.view, interactive)
+          if self.viewModel.blocked == interactive { self.viewModel.blocked = !interactive }
         }
         result(nil)
       default:

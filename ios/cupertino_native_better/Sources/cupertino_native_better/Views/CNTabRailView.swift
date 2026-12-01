@@ -122,6 +122,7 @@ final class CNTabRailPlatformView: NSObject, FlutterPlatformView, UIGestureRecog
                 // No touches while a modal is above the rail's route.
                 let interactive = (args["interactive"] as? NSNumber)?.boolValue ?? true
                 self.container.isUserInteractionEnabled = interactive
+                if self.store.blocked == interactive { self.store.blocked = !interactive }
                 result(nil)
             default:
                 result(FlutterMethodNotImplemented)
@@ -201,6 +202,10 @@ final class CNTabRailStore: ObservableObject {
     @Published var style = "rail"
     /// The rail item under the finger while the rail is pressed, else nil.
     @Published var pressedIndex: Int?
+    /// True while a modal is above the rail (`setInteractive`): iOS 26's
+    /// interactive glass plays its press from touches the views never get,
+    /// so the glass stops being interactive too (#124).
+    @Published var blocked = false
     var onSelect: ((Int) -> Void)?
 
     /// The rail item at [point] in a view of [size], which centres the rail
@@ -350,7 +355,7 @@ struct CNTabRailSwiftUI: View {
                 }
             }
             .padding(Rail.inset)
-            .glassEffect(.regular.interactive(), in: Capsule())
+            .glassEffect(store.blocked ? .regular : .regular.interactive(), in: Capsule())
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

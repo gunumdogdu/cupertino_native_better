@@ -6,6 +6,12 @@ import SwiftUI
 class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
   private let container: UIView
   private var hostingController: UIHostingController<LiquidGlassContainerSwiftUI>
+  /// Whether the glass is interactive as configured, and whether a modal
+  /// is above it (`setInteractive`). iOS 26's interactive glass plays its
+  /// press from touches the views never get, so under a modal the glass is
+  /// made non-interactive too (#124).
+  private var configInteractive = false
+  private var blocked = false
   private let channel: FlutterMethodChannel
 
   // Stored shape config so `applyTransitionContainment` can clip the
@@ -69,6 +75,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
       tint: tint,
       interactive: interactive
     )
+    self.configInteractive = interactive
 
     self.hostingController = UIHostingController(rootView: glassView)
     self.hostingController.view.backgroundColor = .clear
@@ -118,6 +125,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
            let interactive = (args["interactive"] as? NSNumber)?.boolValue {
           self?._cnSetInteractive(self?.container, interactive)
           self?._cnSetInteractive(self?.hostingController.view, interactive)
+          self?.setBlocked(!interactive)
         }
         result(nil)
       } else {
@@ -182,6 +190,20 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
     }
   }
 
+  private func setBlocked(_ value: Bool) {
+    guard value != blocked else { return }
+    blocked = value
+    guard configInteractive else { return }
+    let view = hostingController.rootView
+    hostingController.rootView = LiquidGlassContainerSwiftUI(
+      effect: view.effect,
+      shape: view.shape,
+      cornerRadius: view.cornerRadius,
+      tint: view.tint,
+      interactive: !value
+    )
+  }
+
   private func updateConfig(args: Any?) {
     guard let dict = args as? [String: Any] else { return }
     
@@ -218,12 +240,13 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
     let appearance = dict["appearance"] as? String
     
     // Update the SwiftUI view
+    configInteractive = interactive
     let newGlassView = LiquidGlassContainerSwiftUI(
       effect: effect,
       shape: shape,
       cornerRadius: cornerRadius,
       tint: tint,
-      interactive: interactive
+      interactive: interactive && !blocked
     )
 
     hostingController.rootView = newGlassView
