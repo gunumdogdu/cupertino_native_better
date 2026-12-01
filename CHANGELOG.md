@@ -1,3 +1,21 @@
+## 2.16.1
+
+> A `previewBuilder` preview no longer falls back to the child at random (#213). Content painted after a native view inside a clip (an `AppBar`, a scroll view, a row of chips) stays on screen while its page slides (#205). A `CNGlassButtonGroup` under a modal no longer plays its press when the barrier over it is tapped (#124).
+
+### Fixed — `previewBuilder` randomly lifted the child instead (#213)
+- **The bug.** The `previewBuilder` widget is built and drawn off screen when a finger goes down, then sent to the native side. On a slower phone that took longer than UIKit waits before it asks for the preview, so the preview fell back to a picture of the child. It happened at random from one press to the next.
+- **The fix.** When the picture isn't there yet, the preview starts as the child and turns into the `previewBuilder` widget, at its size, when the picture comes in. The pictures are sent as raw pixels instead of PNG, so they come in sooner, and a picture that comes in after the menu closed is dropped, so the next press doesn't start with it.
+
+### Fixed — content after a native view inside a clip went missing during push, pop and back swipe (#205)
+- **The bug.** 2.14.1 keeps content painted after a native view on screen while its page slides over a page with native views. Inside a clip, that stopped working: Material's `AppBar` clips its toolbar, `ListView` and `SingleChildScrollView` clip by default, and a horizontally scrolling row of chips has to keep its clip. During a push, a pop or a back swipe, a title between an app bar's native back button and its actions, or the list under a row of native chips, was covered by a block in the page's colour. At the end of a back swipe, a strip of the sliding page's app bar left of its back button went missing too.
+- **The fix.** While a native view bridges (its page slides over or under one with native views, or it is in a sheet or dialog over two or more), an empty native view that covers the screen goes right before it. The engine measures a native view without its clips, and everything painted after it touches it, so all of it is drawn above the native views under it. The empty view shows nothing, takes no touches (taps reach the native views under it, as before) and is hidden from VoiceOver. It is created the first time it's needed and kept until its widget goes. You no longer need `clipBehavior: Clip.none` as a workaround.
+
+### Fixed — `CNGlassButtonGroup` under a modal played its press when the barrier was tapped (#124)
+- **The bug.** 2.14.2 stops native views from taking taps through a modal's barrier. A `CNGlassButtonGroup` the dialog doesn't cover didn't run its callback, but it still played its press: iOS 26's interactive glass reacts to touches its view never gets.
+- **The fix.** While a modal is above it, the group's glass isn't interactive either. The same goes for `LiquidGlassContainer` with `interactive: true`, a `CNButton` with `glassEffectUnionId` and `glassEffectInteractive: true`, and `CNTabRail`. Nothing changes at rest.
+
+Thanks to @MarnoDev for the root cause in #213, to @LucasLau00 for the clip cases and the sample in #205 and the group case in #124, and to @Ashhad08 for tracing the `AppBar` clip.
+
 ## 2.16.0
 
 > The widgets follow the theme of an app built on `cupertino_ui` or `material_ui`, as well as one built on Flutter's own `cupertino.dart` and `material.dart` (#211). Their fallbacks no longer throw in such an app, and `CNPopupGesture` no longer throws in a `CupertinoApp`.
