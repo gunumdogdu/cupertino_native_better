@@ -223,6 +223,10 @@
 //     PROBE=contextmenu for the CNContextMenu demo page)
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue211
 //     (#211 a theme set through cupertino_ui reaches the native views)
+//   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue215
+//     (#215 CNTabBarNative root mode with Flutter in several tabs; AUTO=true
+//     turns it on, switches tabs and prints `CNB_SHOT 215-<step>a/b` 1.5 s
+//     apart; FLUTTER_TABS=1 for the one-Flutter-tab control)
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue154
 //     (#153 and #154, the former as issue153; AUTO=true flips #153's third
 //     row / steps #154's counter and remounts it, printing `CNB_SHOT`)
@@ -334,6 +338,7 @@ import 'demos/issue205_stacked_pages_block_test.dart';
 import 'demos/context_menu.dart';
 import 'demos/issue209_context_menu_preview_builder_test.dart';
 import 'demos/issue211_cupertino_ui_theme_test.dart';
+import 'demos/issue215_tab_bar_root_flutter_tabs_test.dart';
 import 'demos/scroll_edge_effect.dart';
 
 const String _probe = String.fromEnvironment('PROBE', defaultValue: 'pr67');
@@ -633,6 +638,12 @@ class _ProbeApp extends StatelessWidget {
     }
     if (_probe == 'issue211') {
       return const Issue211CupertinoUiThemeTestPage();
+    }
+    if (_probe == 'issue215') {
+      return const Issue215TabBarRootFlutterTabsTestPage(
+        autoCycle: _auto,
+        autoFlutterTabs: int.fromEnvironment('FLUTTER_TABS', defaultValue: 3),
+      );
     }
     if (_probe == 'edge') {
       return const ScrollEdgeEffectDemoPage(autoCycle: _auto);

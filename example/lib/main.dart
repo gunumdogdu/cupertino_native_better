@@ -100,6 +100,7 @@ import 'demos/issue205_opaque_route_slice_test.dart';
 import 'demos/issue205_stacked_pages_block_test.dart';
 import 'demos/issue209_context_menu_preview_builder_test.dart';
 import 'demos/issue211_cupertino_ui_theme_test.dart';
+import 'demos/issue215_tab_bar_root_flutter_tabs_test.dart';
 import 'demos/issue192_search_bar_sheet_paint_test.dart';
 import 'demos/issue151_thumbless_slider_seek_test.dart';
 import 'demos/issue153_button_label_color_light_dark_test.dart';
@@ -1758,6 +1759,24 @@ class HomePage extends StatelessWidget {
                         fullscreenDialog: true,
                         builder: (_) =>
                             const Issue205StackedPagesBlockTestPage(),
+                      ),
+                    );
+                  },
+                ),
+                CupertinoListTile(
+                  title: Text('#215: Root tab bar, Flutter in several tabs'),
+                  leading: CNIcon(
+                    symbol: CNSymbol(
+                      'square.split.bottomrightquarter',
+                      color: accentColor,
+                    ),
+                  ),
+                  trailing: CupertinoListTileChevron(),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      CupertinoPageRoute(
+                        builder: (_) =>
+                            const Issue215TabBarRootFlutterTabsTestPage(),
                       ),
                     );
                   },
