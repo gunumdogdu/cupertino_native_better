@@ -18,6 +18,8 @@ final class CNNativeTabBarManager: NSObject {
     // stays alive to be restored on dismiss.
     private var previousRoot: UIViewController?
     private var presentedAsRoot = false
+    // The Flutter VC while it lives in the tabs (root mode).
+    private var flutterContent: CNFlutterTabContent?
 
     func setup(messenger: FlutterBinaryMessenger) {
         let ch = FlutterMethodChannel(name: "cn_native_tab_bar", binaryMessenger: messenger)
@@ -120,10 +122,12 @@ final class CNNativeTabBarManager: NSObject {
         // In root mode the Flutter VC is detached from the window, so a tab with
         // no native list can host the app's real Flutter content. In modal mode
         // the Flutter VC stays the root, so those tabs show a placeholder.
-        let flutterVC: UIViewController? = config.asRoot ? findFlutterVC(keyWindow()?.rootViewController) : nil
+        let flutterContent = config.asRoot
+            ? findFlutterVC(keyWindow()?.rootViewController).map(CNFlutterTabContent.init)
+            : nil
         let view = CNMinimizingTabView(
             store: store,
-            flutterVC: flutterVC,
+            flutterContent: flutterContent,
             onEvent: { [weak self] name, payload in
                 self?.channel?.invokeMethod(name, arguments: payload)
             },
@@ -141,6 +145,7 @@ final class CNNativeTabBarManager: NSObject {
             }
             self.store = store
             self.hostController = host
+            self.flutterContent = flutterContent
             self.previousRoot = window.rootViewController  // strong: keep it alive
             self.presentedAsRoot = true
             UIView.transition(with: window, duration: 0.3, options: .transitionCrossDissolve) {
@@ -179,7 +184,9 @@ final class CNNativeTabBarManager: NSObject {
     private func teardown(animated: Bool, notify: Bool) {
         if presentedAsRoot, let window = keyWindow(), let previous = previousRoot {
             // The Flutter VC may currently be embedded inside a tab; detach it
-            // before restoring it as the window root.
+            // before restoring it as the window root. Tell it it disappeared
+            // first, so the window's appearance calls are balanced.
+            flutterContent?.disappear()
             previous.willMove(toParent: nil)
             previous.view.removeFromSuperview()
             previous.removeFromParent()
@@ -196,6 +203,7 @@ final class CNNativeTabBarManager: NSObject {
         applyUnselectedAppearance(nil)  // reset the global appearance proxy
         hostController = nil
         store = nil
+        flutterContent = nil
         previousRoot = nil
         presentedAsRoot = false
         if notify { channel?.invokeMethod("onDismissed", arguments: nil) }
@@ -359,7 +367,7 @@ struct CNMinimizingTabView: View {
     @ObservedObject var store: CNMinTabStore
     /// The app's Flutter VC, embedded in tabs that have no native list
     /// (root mode only; nil in modal mode).
-    let flutterVC: UIViewController?
+    let flutterContent: CNFlutterTabContent?
     let onEvent: (String, [String: Any]?) -> Void
     let onClose: () -> Void
 
@@ -464,9 +472,9 @@ struct CNMinimizingTabView: View {
                 .navigationTitle(tab.title)
                 .toolbar { closeToolbar() }
             }
-        } else if let flutterVC {
+        } else if let flutterContent {
             // Host the app's real Flutter content full-bleed (root mode).
-            CNFlutterContainer(flutterVC: flutterVC)
+            CNFlutterContainer(content: flutterContent)
                 .ignoresSafeArea()
         } else {
             NavigationStack {
@@ -603,30 +611,72 @@ struct CNMinimizingTabView: View {
 
 // MARK: - Flutter content host (re-parents the app's Flutter VC into a tab)
 
+/// The app's Flutter VC while the tab bar is the window's root, shared by
+/// every tab that shows Flutter content, and what it was last told about its
+/// appearance.
+///
+/// SwiftUI gives each of those tabs its own `CNFlutterHostController`, and
+/// the one Flutter VC moves into whichever is on screen. Left to UIKit, its
+/// appearance calls follow the hosts', and when it moves between two hosts
+/// that are in the middle of a tab switch it gets a `viewDidDisappear` after
+/// it has already appeared in the new one (at launch, the window's, for the
+/// root swap). On that call FlutterViewController drops its render surface,
+/// and only its next `viewWillAppear` makes a new one, so the tab froze on
+/// its last frame, or stayed blank at launch (#215). The hosts don't forward
+/// appearance; Flutter hears it appeared or disappeared only when its view
+/// comes on or leaves the screen.
+final class CNFlutterTabContent {
+    let viewController: UIViewController
+    private var appeared = false
+
+    init(_ viewController: UIViewController) {
+        self.viewController = viewController
+    }
+
+    func appear() {
+        guard !appeared else { return }
+        appeared = true
+        viewController.beginAppearanceTransition(true, animated: false)
+        viewController.endAppearanceTransition()
+    }
+
+    func disappear() {
+        guard appeared else { return }
+        appeared = false
+        viewController.beginAppearanceTransition(false, animated: false)
+        viewController.endAppearanceTransition()
+    }
+}
+
 @available(iOS 26.0, *)
 struct CNFlutterContainer: UIViewControllerRepresentable {
-    let flutterVC: UIViewController
+    let content: CNFlutterTabContent
 
     func makeUIViewController(context: Context) -> CNFlutterHostController {
-        CNFlutterHostController(child: flutterVC)
+        CNFlutterHostController(content: content)
     }
 
     func updateUIViewController(_ uiViewController: CNFlutterHostController, context: Context) {
-        uiViewController.attachChildIfNeeded()
+        // SwiftUI updates hidden tabs too: never take the Flutter VC here.
+        uiViewController.layoutChild()
     }
 }
 
 /// Hosts the shared Flutter VC as a child, moving it into whichever tab is
 /// currently visible. Plain UIViewController (no iOS-26 types).
 final class CNFlutterHostController: UIViewController {
-    private let child: UIViewController
+    private let content: CNFlutterTabContent
+    private var child: UIViewController { content.viewController }
 
-    init(child: UIViewController) {
-        self.child = child
+    init(content: CNFlutterTabContent) {
+        self.content = content
         super.init(nibName: nil, bundle: nil)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    // The Flutter VC's appearance is driven by `CNFlutterTabContent`.
+    override var shouldAutomaticallyForwardAppearanceMethods: Bool { false }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -638,7 +688,34 @@ final class CNFlutterHostController: UIViewController {
         attachChildIfNeeded()
     }
 
-    func attachChildIfNeeded() {
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // Not in viewWillAppear: at launch the window's viewDidDisappear for
+        // the root swap reaches the Flutter VC between the two.
+        if child.parent === self {
+            // Moved in during the root swap, the Flutter view keeps the
+            // window's safe area (no tab bar) until it is added again, and
+            // Flutter's bottom padding would change on the first tab switch.
+            if child.view.safeAreaInsets != view.safeAreaInsets {
+                child.view.removeFromSuperview()
+                view.addSubview(child.view)
+            }
+            content.appear()
+        }
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        // Still here, so no other Flutter tab took it: it left the screen (a
+        // native tab was selected, or something covers the bar).
+        if child.parent === self { content.disappear() }
+    }
+
+    func layoutChild() {
+        if child.parent === self { child.view.frame = view.bounds }
+    }
+
+    private func attachChildIfNeeded() {
         if child.parent === self {
             child.view.frame = view.bounds
             return
