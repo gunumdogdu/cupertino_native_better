@@ -10,12 +10,14 @@ void main() {
   const channel = MethodChannel('cn_native_tab_bar');
   final enables = <Map<Object?, Object?>>[];
   final disables = <String>[];
+  final hides = <Map<Object?, Object?>>[];
 
   var failEnable = false;
 
   setUp(() {
     enables.clear();
     disables.clear();
+    hides.clear();
     failEnable = false;
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -27,6 +29,9 @@ void main() {
             }
           }
           if (call.method == 'disable') disables.add('disable');
+          if (call.method == 'setHidden') {
+            hides.add(call.arguments as Map<Object?, Object?>);
+          }
           return null;
         });
   });
@@ -165,4 +170,41 @@ void main() {
     },
     skip: !(Platform.isMacOS || Platform.isIOS),
   );
+
+  group('setHidden (#215)', () {
+    test('does nothing before enable', () async {
+      await CNTabBarNative.setHidden(true);
+      expect(hides, isEmpty);
+      expect(CNTabBarNative.isHidden, isFalse);
+    });
+
+    test(
+      'sends hidden and animated; isHidden follows',
+      () async {
+        await CNTabBarNative.enable(tabs: tabs, asRoot: true);
+        await CNTabBarNative.setHidden(true);
+        expect(CNTabBarNative.isHidden, isTrue);
+        await CNTabBarNative.setHidden(false, animated: false);
+        expect(CNTabBarNative.isHidden, isFalse);
+        expect(hides, [
+          {'hidden': true, 'animated': true},
+          {'hidden': false, 'animated': false},
+        ]);
+      },
+      skip: !(Platform.isMacOS || Platform.isIOS),
+    );
+
+    test(
+      'disable and enable show the bar again',
+      () async {
+        await CNTabBarNative.enable(tabs: tabs, asRoot: true);
+        await CNTabBarNative.setHidden(true);
+        await CNTabBarNative.disable();
+        expect(CNTabBarNative.isHidden, isFalse);
+        await CNTabBarNative.enable(tabs: tabs, asRoot: true);
+        expect(CNTabBarNative.isHidden, isFalse);
+      },
+      skip: !(Platform.isMacOS || Platform.isIOS),
+    );
+  });
 }

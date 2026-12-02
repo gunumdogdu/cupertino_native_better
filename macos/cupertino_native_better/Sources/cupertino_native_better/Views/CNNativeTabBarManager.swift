@@ -97,6 +97,12 @@ final class CNNativeTabBarManager: NSObject {
       store?.setQuery("", byUser: false)
       result(nil)
 
+    case "setHidden":
+      // A Mac window has no tab bar to hide: the sidebar steps aside.
+      MacSplitWindow.shared.setSidebarHidden(
+        args?["hidden"] as? Bool ?? false, animated: args?["animated"] as? Bool ?? true)
+      result(nil)
+
     case "setBottomAccessory", "setMinimizeBehavior":
       // A Mac window has no bottom accessory and no minimizing tab bar.
       result(nil)
@@ -132,6 +138,8 @@ final class CNNativeTabBarManager: NSObject {
     content.rootView = contentView
 
     guard MacSplitWindow.shared.setSidebar(sidebar) else { return false }
+    // enable() shows the sidebar again, as it shows the bar again on iOS.
+    MacSplitWindow.shared.setSidebarHidden(false, animated: false)
     self.store = store
     self.sidebarModel = model
     self.sidebarHost = sidebar

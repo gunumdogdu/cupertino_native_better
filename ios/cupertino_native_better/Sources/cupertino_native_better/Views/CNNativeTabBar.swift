@@ -86,6 +86,11 @@ final class CNNativeTabBarManager: NSObject {
             }
             result(nil)
 
+        case "setHidden":
+            store?.setBarHidden(args?["hidden"] as? Bool ?? false,
+                                animated: args?["animated"] as? Bool ?? true)
+            result(nil)
+
         case "setMinimizeBehavior":
             if let b = args?["behavior"] as? String { store?.minimizeBehavior = b }
             result(nil)
@@ -241,6 +246,8 @@ final class CNMinTabStore: ObservableObject {
     @Published var selection: Int
     @Published var query: String = ""
     @Published var accessory: CNMinTabConfig.Accessory?
+    /// `setHidden`: the bar steps aside for a full-screen Flutter page.
+    @Published var barHidden = false
     let nativeSearchFilter: Bool
     /// Sidebar on wide screens (`.sidebarAdaptable`); fixed at enable time,
     /// since switching the TabView style rebuilds it.
@@ -280,6 +287,13 @@ final class CNMinTabStore: ObservableObject {
 
     func activateSearch() {
         if let idx = tabs.firstIndex(where: { $0.isSearch }) { selection = idx }
+    }
+
+    func setBarHidden(_ hidden: Bool, animated: Bool) {
+        guard barHidden != hidden else { return }
+        var transaction = Transaction(animation: animated ? .default : nil)
+        transaction.disablesAnimations = !animated
+        withTransaction(transaction) { barHidden = hidden }
     }
 }
 
@@ -394,7 +408,7 @@ struct CNMinimizingTabView: View {
         // API, Xcode 26.2 and 26.3 report Swift 6.2 (#119).
 #if canImport(SwiftUI, _version: 7.2.5)
         if #available(iOS 26.1, *) {
-            base.tabViewBottomAccessory(isEnabled: store.accessory != nil) {
+            base.tabViewBottomAccessory(isEnabled: showsAccessory) {
                 accessoryContent
             }
         } else {
@@ -409,9 +423,12 @@ struct CNMinimizingTabView: View {
 #endif
     }
 
+    /// The accessory goes with the bar when `setHidden` hides it.
+    private var showsAccessory: Bool { store.accessory != nil && !store.barHidden }
+
     @ViewBuilder
     private var accessoryContent: some View {
-        if let accessory = store.accessory {
+        if showsAccessory, let accessory = store.accessory {
             accessoryView(accessory)
         } else {
             EmptyView()
@@ -439,13 +456,16 @@ struct CNMinimizingTabView: View {
                     systemImage: symbol ?? (tab.isSearch ? "magnifyingglass" : "circle"),
                     value: index,
                     role: role(of: tab)) {
-                    if tab.isSearch {
-                        searchContent(items: tab.listItems ?? [],
-                                      title: tab.title.isEmpty ? "Search" : tab.title,
-                                      tabIndex: index)
-                    } else {
-                        regularContent(tab: tab, index: index)
+                    Group {
+                        if tab.isSearch {
+                            searchContent(items: tab.listItems ?? [],
+                                          title: tab.title.isEmpty ? "Search" : tab.title,
+                                          tabIndex: index)
+                        } else {
+                            regularContent(tab: tab, index: index)
+                        }
                     }
+                    .toolbarVisibility(store.barHidden ? .hidden : .visible, for: .tabBar)
                 }
                 .badge(badgeText)
             }

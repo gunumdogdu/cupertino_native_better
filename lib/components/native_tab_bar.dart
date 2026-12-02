@@ -90,6 +90,7 @@ class CNTabBarNative {
   static const MethodChannel _channel = MethodChannel('cn_native_tab_bar');
 
   static bool _enabled = false;
+  static bool _hidden = false;
   static void Function(int index)? _onTabSelected;
   static void Function(int tabIndex, int itemIndex)? _onListItemTap;
   static void Function(String query)? _onSearchChanged;
@@ -98,6 +99,9 @@ class CNTabBarNative {
 
   /// Whether the tab bar is currently presented.
   static bool get isEnabled => _enabled;
+
+  /// Whether [setHidden] has hidden the bar (on macOS, the sidebar).
+  static bool get isHidden => _hidden;
 
   /// Present the native tab bar configured from [tabs].
   ///
@@ -189,6 +193,7 @@ class CNTabBarNative {
     }
 
     _enabled = true;
+    _hidden = false;
   }
 
   /// Dismiss the native tab bar and return to the Flutter app.
@@ -246,6 +251,47 @@ class CNTabBarNative {
     if (!_enabled) return;
     await _channel.invokeMethod('setBottomAccessory', {
       if (accessory != null) 'bottomAccessory': _accessoryMap(accessory),
+    });
+  }
+
+  /// Hide the tab bar, or show it again, for a page that should have the
+  /// whole screen.
+  ///
+  /// Flutter pushes its pages inside the one Flutter view, so the bar can't
+  /// see them and stays on screen for every route. Hide it for a full-screen
+  /// page (an image viewer, a `fullscreenDialog`) and show it again when the
+  /// page goes, as `hidesBottomBarWhenPushed` does in UIKit. A
+  /// [NavigatorObserver] can do it for the routes that ask for it:
+  ///
+  /// ```dart
+  /// class HideTabBarObserver extends NavigatorObserver {
+  ///   void _sync(Route<dynamic>? top) => CNTabBarNative.setHidden(
+  ///         top is PageRoute && top.fullscreenDialog,
+  ///       );
+  ///
+  ///   @override
+  ///   void didPush(Route route, Route? previousRoute) => _sync(route);
+  ///   @override
+  ///   void didPop(Route route, Route? previousRoute) => _sync(previousRoute);
+  /// }
+  /// ```
+  ///
+  /// With [animated] the bar animates away and back as SwiftUI's
+  /// `toolbarVisibility(_:for: .tabBar)` does it (a fade on iOS 26). The
+  /// bottom accessory goes with it, and on iPhone Duo the system vertical
+  /// bar does too. While it is hidden, Flutter's bottom padding leaves out
+  /// the bar and the accessory (`MediaQuery.paddingOf(context).bottom` is
+  /// the home indicator's alone), in every tab. The bar is visible again
+  /// after [enable].
+  ///
+  /// On macOS the sidebar collapses, and expands again on `setHidden(false)`
+  /// only if this collapsed it: a sidebar the user closed stays closed.
+  static Future<void> setHidden(bool hidden, {bool animated = true}) async {
+    if (!_enabled) return;
+    _hidden = hidden;
+    await _channel.invokeMethod('setHidden', {
+      'hidden': hidden,
+      'animated': animated,
     });
   }
 
@@ -330,6 +376,7 @@ class CNTabBarNative {
 
   static void _reset() {
     _enabled = false;
+    _hidden = false;
     _onTabSelected = null;
     _onListItemTap = null;
     _onSearchChanged = null;

@@ -59,6 +59,12 @@ final class MacSplitWindow: NSObject {
   private var wantedInspector: InspectorRequest?
   private var wantedOverlay: NSView?
   private var overlayVisible = false
+  // `CNTabBarNative.setHidden`: what was asked for, what was last applied,
+  // and whether the sidebar was collapsed by it rather than by the user.
+  private var wantedSidebarHidden = false
+  private var sidebarHiddenAnimated = true
+  private var appliedSidebarHidden = false
+  private var collapsedSidebar = false
   private var appearances: [Part: NSAppearance] = [:]
   private var applyScheduled = false
 
@@ -106,9 +112,24 @@ final class MacSplitWindow: NSObject {
       return false
     }
     wantedSidebar = controller
-    if controller == nil { appearances[.sidebar] = nil }
+    if controller == nil {
+      appearances[.sidebar] = nil
+      wantedSidebarHidden = false
+      appliedSidebarHidden = false
+      collapsedSidebar = false
+    }
     scheduleApply()
     return true
+  }
+
+  /// Collapses the sidebar for a page that should have the whole window, or
+  /// expands it again, only if this collapsed it: a sidebar the user closed
+  /// stays closed. Applied with the other changes, on the next turn of the
+  /// main queue.
+  func setSidebarHidden(_ hidden: Bool, animated: Bool) {
+    wantedSidebarHidden = hidden
+    sidebarHiddenAnimated = animated
+    scheduleApply()
   }
 
   /// Shows [controller] as the window's inspector, or removes it when nil.
@@ -180,7 +201,31 @@ final class MacSplitWindow: NSObject {
     }
     if syncItems() { notify() }
     if sidebarItem != nil { addSidebarMenuItem() } else { removeSidebarMenuItem() }
+    applySidebarHidden()
     applyAppearance()
+  }
+
+  /// Acts only when what was asked for changes, so a sidebar the user opened
+  /// again isn't collapsed by an unrelated change.
+  private func applySidebarHidden() {
+    guard wantedSidebarHidden != appliedSidebarHidden, let item = sidebarItem else { return }
+    appliedSidebarHidden = wantedSidebarHidden
+    let collapse: Bool
+    if wantedSidebarHidden {
+      collapsedSidebar = !item.isCollapsed
+      guard collapsedSidebar else { return }
+      collapse = true
+    } else {
+      guard collapsedSidebar else { return }
+      collapsedSidebar = false
+      guard item.isCollapsed else { return }
+      collapse = false
+    }
+    if sidebarHiddenAnimated {
+      NSAnimationContext.runAnimationGroup { _ in item.animator().isCollapsed = collapse }
+    } else {
+      item.isCollapsed = collapse
+    }
   }
 
   /// Adds, replaces or removes the sidebar and inspector items to match
