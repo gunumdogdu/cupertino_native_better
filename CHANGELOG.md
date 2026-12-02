@@ -1,3 +1,14 @@
+## 2.17.0
+
+> `CNTabBarNative.setHidden` hides the tab bar for a page that should have the whole screen, and shows it again (#215).
+
+### Added — `CNTabBarNative.setHidden` and `isHidden` (#215)
+- **Why.** Flutter pushes its pages inside the one Flutter view, so in root mode the bar can't see them and stayed on screen for every route, full-screen ones too (an image viewer, a `fullscreenDialog`). The only way around it was `disable()` and `enable()`, which swap the window's root in the middle of the page's transition.
+- **What it does.** `setHidden(true)` hides the bar, as `hidesBottomBarWhenPushed` does in UIKit, and `setHidden(false)` shows it again. It animates (pass `animated: false` not to), the bottom accessory goes with it, and on iPhone Duo the system vertical bar does too. While it's hidden, Flutter's bottom padding leaves them out in every tab, so a `SafeArea` reaches the home indicator. `enable()` shows the bar again. Call it from a `NavigatorObserver` for the routes that ask for it; the README has one.
+- **macOS.** The sidebar collapses, and on `setHidden(false)` expands again only if `setHidden` collapsed it, so a sidebar the user closed stays closed.
+
+Thanks to @LucasLau00 for asking for it, with the API.
+
 ## 2.16.2
 
 > In root mode, `CNTabBarNative` keeps the Flutter content live when more than one tab shows it, and shows it from the first frame (#215).

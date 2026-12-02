@@ -107,7 +107,7 @@
 
 ```yaml
 dependencies:
-  cupertino_native_better: ^2.16.2
+  cupertino_native_better: ^2.17.0
 ```
 
 The deployment targets are iOS&nbsp;15.0 and macOS&nbsp;12.0. Liquid Glass needs iOS&nbsp;26 or macOS&nbsp;26. Below iOS&nbsp;26 the widgets fall back to Cupertino widgets; on macOS they stay AppKit controls on every version. See [Platform Fallbacks](#platform-fallbacks).
@@ -1210,6 +1210,31 @@ onAccessoryTap: () { /* tapped */ },
 Show / update / hide it after `enable()` with `setBottomAccessory(accessory)` â€” pass
 `null` to hide (e.g. hide it on a specific tab from inside `onTabSelected`).
 
+#### Hiding the bar for a full-screen page
+
+Flutter pushes its pages inside the one Flutter view, so the bar can't see them and
+stays on screen for every route. For a page that should have the whole screen (an
+image viewer, a `fullscreenDialog`), hide it and show it again when the page goes, as
+`hidesBottomBarWhenPushed` does in UIKit (2.17). A `NavigatorObserver` can do it for
+the routes that ask for it:
+
+```dart
+class HideTabBarObserver extends NavigatorObserver {
+  void _sync(Route<dynamic>? top) =>
+      CNTabBarNative.setHidden(top is PageRoute && top.fullscreenDialog);
+
+  @override
+  void didPush(Route route, Route? previousRoute) => _sync(route);
+  @override
+  void didPop(Route route, Route? previousRoute) => _sync(previousRoute);
+}
+```
+
+The bar animates away with its bottom accessory (on iPhone Duo, the system vertical
+bar too), and Flutter's bottom padding leaves them out while it's hidden. `enable()`
+shows it again. On macOS the sidebar collapses, and expands again only if
+`setHidden` collapsed it.
+
 #### API reference
 
 | Method | What it does |
@@ -1224,6 +1249,7 @@ Show / update / hide it after `enable()` with `setBottomAccessory(accessory)` â€
 | `setStyle({tintColor})` | Update the selected-tab tint. |
 | `setBrightness({isDark})` | Switch light/dark appearance. |
 | `setMinimizeBehavior(behavior)` | Change when the bar minimizes. |
+| `setHidden(hidden, {animated})` / `isHidden` | Hide the bar for a full-screen page and show it again (2.17). |
 | `setSearchText(text)` / `activateSearch()` / `deactivateSearch()` | Drive the search tab. |
 
 **Callbacks** (all optional): `onTabSelected(int index)`, `onListItemTap(int tabIndex,
@@ -2107,7 +2133,7 @@ addTearDown(PlatformVersion.reset);
    cupertino_native_plus: ^x.x.x
 
    # After
-   cupertino_native_better: ^2.16.2
+   cupertino_native_better: ^2.17.0
    ```
 
 2. Update imports:
