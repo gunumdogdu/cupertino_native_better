@@ -107,7 +107,7 @@
 
 ```yaml
 dependencies:
-  cupertino_native_better: ^2.16.1
+  cupertino_native_better: ^2.16.2
 ```
 
 The deployment targets are iOS&nbsp;15.0 and macOS&nbsp;12.0. Liquid Glass needs iOS&nbsp;26 or macOS&nbsp;26. Below iOS&nbsp;26 the widgets fall back to Cupertino widgets; on macOS they stay AppKit controls on every version. See [Platform Fallbacks](#platform-fallbacks).
@@ -1091,7 +1091,8 @@ to squeeze and uses the given `height` on iOS 26 too.
 - **Root (`asRoot: true`)** — replaces the app's root view controller (primary
   navigation). A tab **without** a `nativeList` then hosts your **real Flutter UI**
   (the package re-parents your existing `FlutterViewController` into that tab). This is
-  how you mix native list/search tabs with **one** live Flutter "home" surface.
+  how you mix native list/search tabs with your live Flutter UI. Several tabs can host
+  it: they all show the same Flutter UI, so switch what it shows in `onTabSelected`.
 
 #### Minimal example (modal, native lists + search + minimize)
 
@@ -2106,7 +2107,7 @@ addTearDown(PlatformVersion.reset);
    cupertino_native_plus: ^x.x.x
 
    # After
-   cupertino_native_better: ^2.16.1
+   cupertino_native_better: ^2.16.2
    ```
 
 2. Update imports:

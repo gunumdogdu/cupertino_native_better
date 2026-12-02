@@ -1,3 +1,14 @@
+## 2.16.2
+
+> In root mode, `CNTabBarNative` keeps the Flutter content live when more than one tab shows it, and shows it from the first frame (#215).
+
+### Fixed — Flutter content froze in root mode with more than one Flutter tab, and was blank at launch (#215)
+- **The bug.** In root mode, every tab without a `nativeList` or search role shows the app's Flutter view, which moves into whichever of those tabs is selected. When it moved between two Flutter tabs, UIKit told the Flutter view controller it had disappeared after it had already appeared in the new tab, and Flutter stopped drawing to the screen: after a few switches the selected tab showed a frozen frame while the app kept running. The same happened at launch, for the swap of the window's root, so the first tab was blank or showed the frame from before `enable()` until you switched away and back. On iOS&nbsp;26.2 the app could stay frozen even after `disable()`.
+- **The fix.** The tabs no longer pass their appearance on to the Flutter view controller. It hears that it appeared when its view comes on screen in a tab, and that it disappeared only when no Flutter tab is on screen any more (a native tab is selected, or the bar is turned off). Moving between Flutter tabs tells it nothing, so it keeps drawing.
+- **Also fixed.** At launch, Flutter's bottom padding left out the tab bar (34 instead of 83 points on an iPhone&nbsp;17&nbsp;Pro) until the first tab switch, so content in a `SafeArea` moved the first time you changed tabs. It includes the bar from the first frame now, as in the other tabs.
+
+Thanks to @LucasLau00 for the report and the sample, and for pointing at where the Flutter view moves between the tabs.
+
 ## 2.16.1
 
 > A `previewBuilder` preview no longer falls back to the child at random (#213). Content painted after a native view inside a clip (an `AppBar`, a scroll view, a row of chips) stays on screen while its page slides (#205). A `CNGlassButtonGroup` under a modal no longer plays its press when the barrier over it is tapped (#124).
