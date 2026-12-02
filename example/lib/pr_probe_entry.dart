@@ -226,7 +226,8 @@
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue215
 //     (#215 CNTabBarNative root mode with Flutter in several tabs; AUTO=true
 //     turns it on, switches tabs and prints `CNB_SHOT 215-<step>a/b` 1.5 s
-//     apart; FLUTTER_TABS=1 for the one-Flutter-tab control)
+//     apart; FLUTTER_TABS=1 for the one-Flutter-tab control; SCENARIO=hide
+//     for CNTabBarNative.setHidden, printing `CNB_SHOT 215h-<step>`)
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue154
 //     (#153 and #154, the former as issue153; AUTO=true flips #153's third
 //     row / steps #154's counter and remounts it, printing `CNB_SHOT`)
@@ -643,6 +644,7 @@ class _ProbeApp extends StatelessWidget {
       return const Issue215TabBarRootFlutterTabsTestPage(
         autoCycle: _auto,
         autoFlutterTabs: int.fromEnvironment('FLUTTER_TABS', defaultValue: 3),
+        autoScenario: _scenario == 'hide' ? 'hide' : 'switch',
       );
     }
     if (_probe == 'edge') {

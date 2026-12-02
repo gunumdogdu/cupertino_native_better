@@ -38,12 +38,26 @@ import 'package:flutter/scheduler.dart';
 /// switches tabs in code, turns it off and on again, and prints
 /// `CNB_SHOT 215-<step>a` and `215-<step>b` 1.5 s apart: the clock must
 /// differ between the two and the name must match the step.
+///
+/// ### `setHidden` (2.17.0, asked for in #215)
+///
+/// **Hide bar** hides the bar with `CNTabBarNative.setHidden`, and
+/// **Full-screen page** pushes a `fullscreenDialog` route with the bar
+/// hidden, showing it again on pop. **Accessory** turns the bar on with a
+/// bottom accessory. While the bar is hidden it and the accessory are gone
+/// in every tab, and the insets line shows the bottom padding without the
+/// bar (34 on an iPhone with a home indicator, 83 with the bar).
+///
+/// AUTO with `SCENARIO=hide` hides and shows the bar, animated and not,
+/// across a tab switch, around the full-screen page, and across `disable()`
+/// and `enable()`, printing `CNB_SHOT 215h-<step>`.
 class Issue215TabBarRootFlutterTabsTestPage extends StatefulWidget {
   /// Creates the page.
   const Issue215TabBarRootFlutterTabsTestPage({
     super.key,
     this.autoCycle = false,
     this.autoFlutterTabs = 3,
+    this.autoScenario = 'switch',
   });
 
   /// Turns the bar on and switches tabs by itself, printing `CNB_SHOT`.
@@ -51,6 +65,9 @@ class Issue215TabBarRootFlutterTabsTestPage extends StatefulWidget {
 
   /// How many tabs host Flutter content in the AUTO run.
   final int autoFlutterTabs;
+
+  /// `switch` (#215's tab switches) or `hide` (`setHidden`).
+  final String autoScenario;
 
   @override
   State<Issue215TabBarRootFlutterTabsTestPage> createState() =>
@@ -70,6 +87,8 @@ class _Issue215TabBarRootFlutterTabsTestPageState
   int _index = 0;
   int _frames = 0;
   int? _flutterTabs;
+  bool _barHidden = false;
+  bool _accessory = false;
   late final Timer _ticker;
 
   @override
@@ -80,7 +99,9 @@ class _Issue215TabBarRootFlutterTabsTestPageState
       if (mounted) setState(() {});
     });
     if (widget.autoCycle) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_run()));
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(widget.autoScenario == 'hide' ? _runHide() : _run()),
+      );
     }
   }
 
@@ -95,11 +116,18 @@ class _Issue215TabBarRootFlutterTabsTestPageState
     setState(() {
       _index = 0;
       _flutterTabs = flutterTabs;
+      _barHidden = false;
     });
     await CNTabBarNative.enable(
       asRoot: true,
       showCloseButton: false,
       minimizeBehavior: CNTabMinimizeBehavior.never,
+      bottomAccessory: _accessory
+          ? CNTabAccessory(
+              text: 'Now playing',
+              sfSymbol: CNSymbol('music.note'),
+            )
+          : null,
       onTabSelected: (i) {
         debugPrint('CNB_215 onTabSelected $i (frames $_frames)');
         if (mounted) setState(() => _index = i);
@@ -128,6 +156,24 @@ class _Issue215TabBarRootFlutterTabsTestPageState
   Future<void> _disable() async {
     await CNTabBarNative.disable();
     if (mounted) setState(() => _flutterTabs = null);
+  }
+
+  Future<void> _setHidden(bool hidden, {bool animated = true}) async {
+    setState(() => _barHidden = hidden);
+    await CNTabBarNative.setHidden(hidden, animated: animated);
+  }
+
+  /// A full-screen page hides the bar, as `hidesBottomBarWhenPushed` would.
+  Future<void> _openFullScreen() async {
+    unawaited(CNTabBarNative.setHidden(true));
+    await Navigator.of(context).push(
+      CupertinoPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => _FullScreenPage(insets: _insets, clock: () => _clock),
+      ),
+    );
+    // Back to what the switch says.
+    unawaited(CNTabBarNative.setHidden(_barHidden));
   }
 
   Future<void> _wait(int ms) =>
@@ -170,6 +216,71 @@ class _Issue215TabBarRootFlutterTabsTestPageState
     await _disable();
     await _wait(800);
     debugPrint('CNB_SHOT 215-done');
+  }
+
+  Future<void> _runHide() async {
+    void shot(String step) => debugPrint(
+      'CNB_SHOT 215h-$step ${_names[_index]} $_clock '
+      '${mounted ? _insets(context) : ''}',
+    );
+    await _wait(1500);
+    setState(() => _accessory = true);
+    await _enable(widget.autoFlutterTabs);
+    await _wait(1500);
+    shot('shown');
+    await _wait(700);
+    unawaited(_setHidden(true));
+    await _wait(120);
+    shot('hiding');
+    await _wait(1200);
+    shot('hidden');
+    await _wait(700);
+    // Another tab while hidden: still hidden.
+    await CNTabBarNative.setSelectedIndex(1);
+    await _wait(900);
+    shot('hidden-calendar');
+    await _wait(700);
+    unawaited(_setHidden(false));
+    await _wait(120);
+    shot('showing');
+    await _wait(1200);
+    shot('shown-calendar');
+    await _wait(700);
+    await _setHidden(true, animated: false);
+    await _wait(250);
+    shot('hidden-instant');
+    await _wait(700);
+    await _setHidden(false, animated: false);
+    await _wait(250);
+    shot('shown-instant');
+    await _wait(700);
+    // The full-screen page, as a NavigatorObserver would do it.
+    unawaited(_openFullScreen());
+    await _wait(250);
+    shot('page-opening');
+    await _wait(1200);
+    shot('page');
+    await _wait(700);
+    if (mounted) Navigator.of(context).pop();
+    await _wait(250);
+    shot('page-closing');
+    await _wait(1200);
+    shot('back');
+    await _wait(700);
+    // Hidden when turned off: visible again after enable().
+    await _setHidden(true);
+    await _wait(900);
+    await _disable();
+    await _wait(900);
+    shot('off');
+    await _wait(700);
+    await _enable(widget.autoFlutterTabs);
+    await _wait(1500);
+    shot('again');
+    await _wait(700);
+    await _disable();
+    await _wait(800);
+    debugPrint('CNB_SHOT 215h-done');
   }
 
   /// Flutter's safe-area insets: the same in every tab and at launch.
@@ -224,7 +335,22 @@ class _Issue215TabBarRootFlutterTabsTestPageState
                   "doesn't match the selected tab, it's stuck.",
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Hide bar'),
+                    const SizedBox(width: 12),
+                    CupertinoSwitch(
+                      value: _barHidden,
+                      onChanged: (v) => _setHidden(v),
+                    ),
+                  ],
+                ),
+                CupertinoButton(
+                  onPressed: _openFullScreen,
+                  child: const Text('Full-screen page'),
+                ),
                 CupertinoButton.filled(
                   onPressed: _disable,
                   child: const Text('Turn off'),
@@ -252,9 +378,86 @@ class _Issue215TabBarRootFlutterTabsTestPageState
                   onPressed: () => _enable(1),
                   child: const Text('1 Flutter tab'),
                 ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Accessory'),
+                    const SizedBox(width: 12),
+                    CupertinoSwitch(
+                      value: _accessory,
+                      onChanged: (v) => setState(() => _accessory = v),
+                    ),
+                  ],
+                ),
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What `hidesBottomBarWhenPushed` would give: the whole screen.
+class _FullScreenPage extends StatefulWidget {
+  const _FullScreenPage({required this.insets, required this.clock});
+
+  final String Function(BuildContext) insets;
+  final String Function() clock;
+
+  @override
+  State<_FullScreenPage> createState() => _FullScreenPageState();
+}
+
+class _FullScreenPageState extends State<_FullScreenPage> {
+  late final Timer _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const white = TextStyle(color: CupertinoColors.white);
+    return CupertinoPageScaffold(
+      backgroundColor: CupertinoColors.black,
+      child: SafeArea(
+        child: Column(
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: CupertinoButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Close'),
+              ),
+            ),
+            const Spacer(),
+            Text(
+              'Full-screen page',
+              style: white.copyWith(fontSize: 28, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 12),
+            Text(widget.clock(), style: white.copyWith(fontSize: 40)),
+            Text(widget.insets(context), style: white),
+            const Spacer(),
+            // Touches the bottom of the safe area: under where the bar was.
+            Container(
+              height: 44,
+              color: CupertinoColors.systemYellow,
+              alignment: Alignment.center,
+              child: const Text('bottom of the safe area'),
+            ),
+          ],
         ),
       ),
     );
