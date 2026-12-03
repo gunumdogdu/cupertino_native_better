@@ -233,6 +233,9 @@
 //     the list down and up, printing `CNB_RECT 218-<step>` per control and
 //     `CNB_SHOT 218-<step>` once it settles; REPORT=true prints them each
 //     time a scroll made with real touches comes to rest)
+//   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=symbolweight
+//     (#218 CNSymbol.weight in each component, ultra light beside black;
+//     AUTO=true also opens CNTabBarNative, printing `CNB_SHOT 218w-<step>`)
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue154
 //     (#153 and #154, the former as issue153; AUTO=true flips #153's third
 //     row / steps #154's counter and remounts it, printing `CNB_SHOT`)
@@ -346,6 +349,7 @@ import 'demos/issue209_context_menu_preview_builder_test.dart';
 import 'demos/issue211_cupertino_ui_theme_test.dart';
 import 'demos/issue215_tab_bar_root_flutter_tabs_test.dart';
 import 'demos/issue218_switch_fling_offset_test.dart';
+import 'demos/issue218_symbol_weight_test.dart';
 import 'demos/scroll_edge_effect.dart';
 
 const String _probe = String.fromEnvironment('PROBE', defaultValue: 'pr67');
@@ -658,6 +662,9 @@ class _ProbeApp extends StatelessWidget {
         autoCycle: _auto,
         reportScrollEnds: bool.fromEnvironment('REPORT'),
       );
+    }
+    if (_probe == 'symbolweight') {
+      return const Issue218SymbolWeightTestPage(autoCycle: _auto);
     }
     if (_probe == 'edge') {
       return const ScrollEdgeEffectDemoPage(autoCycle: _auto);
