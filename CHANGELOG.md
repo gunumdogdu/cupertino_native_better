@@ -1,3 +1,20 @@
+## 2.18.0
+
+> `CNSymbol.weight` draws an SF Symbol at a font weight, in every component that takes a `CNSymbol`, on iOS and macOS (#218).
+
+### Added — `CNSymbol.weight` (#218)
+- **Why.** `CNSymbol` took a size but no weight, so a symbol couldn't match the text beside it or the system's own symbols. A glass back button with `CNSymbol('chevron.backward', size: 17)` drew a thinner chevron than the system back button, which is semibold.
+- **What it does.** `CNSymbol('chevron.backward', size: 17, weight: CNSymbolWeight.semibold)`. `CNSymbolWeight` has the system's nine weights, from `ultraLight` to `black`. Without a weight a symbol is drawn as before.
+- **Where.** Every component that takes a `CNSymbol`:
+  - buttons, glass button groups and icons;
+  - menu and popup items, segmented controls and tab bars;
+  - `CNTabBarNative` (its tabs, list rows and bottom accessory), `CNSidebar` and `CNTabRail`;
+  - toolbars, search bars, `CNNativeSheet` and `CNPopover`.
+- **How.** On iOS a symbol image takes the weight in its symbol configuration, and a SwiftUI one through its font weight (iOS 16 and later). macOS does the same with `NSImage.SymbolConfiguration`.
+- **`CNTabBarNative`.** A tab with a weight gets its symbol as an image drawn at that weight, in the tab bar's filled variant as a plain tab does. A tab without a weight is unchanged.
+
+Thanks to @IzLionel for asking for it.
+
 ## 2.17.1
 
 > `CNSwitch` and `CNStepper` stay centred on their rows in a scrolling list, after a fling or a slow scroll (#218).
