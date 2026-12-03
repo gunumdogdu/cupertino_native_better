@@ -1,3 +1,14 @@
+## 2.17.1
+
+> `CNSwitch` and `CNStepper` stay centred on their rows in a scrolling list, after a fling or a slow scroll (#218).
+
+### Fixed — `CNSwitch` and `CNStepper` drawn off their row in a scrolling list (#218)
+- **The bug.** In a list that runs under the status bar or the home indicator, a switch could come to rest 17 pt above its row, or up to 40 pt below it, after a fast fling or a slow scroll, and it could stay off while the list scrolled on. The text in the row stayed in place. A `CNStepper` did the same.
+- **Why.** UIKit works out a native view's safe area when it lays the view out, from where the view is at that moment. Flutter moves its native views without that layout, so a switch laid out while it was passing the home indicator kept that 34 pt inset after it scrolled up, and SwiftUI centred it in the 10 pt left of its 44 pt. Near the top it took the status bar's 62 pt instead.
+- **The fix.** Both controls ignore the safe area entirely, as the package's other SwiftUI controls already did. The stepper needed more: the system stepper draws itself through a SwiftUI host of its own, which UIKit gives the same stale inset. Both controls now sit in a container that gives everything inside it no safe area. `CNSlider`, `CNSegmentedControl` and `CNButton` were not affected.
+
+Thanks to @IzLionel for the detailed report and for pointing at the safe area.
+
 ## 2.17.0
 
 > `CNTabBarNative.setHidden` hides the tab bar for a page that should have the whole screen, and shows it again (#215).
