@@ -5,6 +5,9 @@ import SwiftUI
 class CupertinoSwitchPlatformView: NSObject, FlutterPlatformView {
   private let channel: FlutterMethodChannel
   private let hostingController: UIHostingController<CupertinoSwitchView>
+  /// The view given to Flutter: the host inside a container with no safe
+  /// area (#218).
+  private let container: CNNoSafeAreaView
 
   init(frame: CGRect, viewId: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: "CupertinoNativeSwitch_\(viewId)", binaryMessenger: messenger)
@@ -36,13 +39,17 @@ class CupertinoSwitchPlatformView: NSObject, FlutterPlatformView {
       self.hostingController.overrideUserInterfaceStyle = isDark ? .dark : .light
     }
 
-    // Prevent keyboard from pushing the switch upward (Issue #4).
-    // iOS 16.4+ has an official API; older versions need the runtime fix.
+    // The switch takes no safe area at all. The keyboard's pushed it upward
+    // (Issue #4), and the screen's moved it off its row in a scrolling list
+    // (Issue #218, see CNNoSafeAreaView). iOS 16.4+ has an official API;
+    // older versions need the runtime fix, which zeroes the whole safe area.
     if #available(iOS 16.4, *) {
-      self.hostingController.safeAreaRegions.remove(.keyboard)
+      self.hostingController.safeAreaRegions = []
     } else {
       Self.disableKeyboardAvoidance(on: self.hostingController)
     }
+    // And no view inside it, including any UIKit draws the switch with.
+    self.container = CNNoSafeAreaView.wrapping(self.hostingController.view)
 
     super.init()
 
@@ -96,7 +103,7 @@ class CupertinoSwitchPlatformView: NSObject, FlutterPlatformView {
   }
 
   func view() -> UIView {
-    return hostingController.view
+    return container
   }
 
   // MARK: - Keyboard avoidance fix (pre-iOS 16.4)

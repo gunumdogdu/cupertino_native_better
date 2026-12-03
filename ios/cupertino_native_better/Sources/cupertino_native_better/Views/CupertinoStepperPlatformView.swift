@@ -6,6 +6,9 @@ class CupertinoStepperPlatformView: NSObject, FlutterPlatformView {
   private let channel: FlutterMethodChannel
   private let model: StepperModel
   private let hostingController: UIHostingController<CupertinoStepperView>
+  /// The view given to Flutter: the host inside a container with no safe
+  /// area (#218).
+  private let container: CNNoSafeAreaView
 
   init(frame: CGRect, viewId: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: "CupertinoNativeStepper_\(viewId)", binaryMessenger: messenger)
@@ -35,11 +38,16 @@ class CupertinoStepperPlatformView: NSObject, FlutterPlatformView {
     self.hostingController.view.backgroundColor = .clear
     self.hostingController.view.isOpaque = false
     self.hostingController.overrideUserInterfaceStyle = isDark ? .dark : .light
-    // Keep the keyboard from pushing the stepper upward (Issue #4, see
-    // CupertinoSwitchPlatformView). This view is only created on iOS 26+.
+    // No safe area: neither the keyboard's, which pushed the stepper upward
+    // (Issue #4), nor the screen's, which moved it off its row in a
+    // scrolling list (Issue #218). The container matters most here: the
+    // system stepper draws through a SwiftUI host of its own, which
+    // `safeAreaRegions` does not reach (see CNNoSafeAreaView). This view is
+    // only created on iOS 26+.
     if #available(iOS 16.4, *) {
-      self.hostingController.safeAreaRegions.remove(.keyboard)
+      self.hostingController.safeAreaRegions = []
     }
+    self.container = CNNoSafeAreaView.wrapping(self.hostingController.view)
 
     super.init()
 
@@ -100,7 +108,7 @@ class CupertinoStepperPlatformView: NSObject, FlutterPlatformView {
     }
   }
 
-  func view() -> UIView { hostingController.view }
+  func view() -> UIView { container }
 }
 
 /// The native stepper: a SwiftUI `Stepper` rather than a `UIStepper`.
