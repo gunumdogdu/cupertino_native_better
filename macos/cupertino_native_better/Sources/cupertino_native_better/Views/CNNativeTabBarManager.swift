@@ -173,7 +173,7 @@ final class CNNativeTabBarManager: NSObject {
         image: nil, activeImage: nil, badge: badge,
         weight: tab.weight, activeWeight: tab.activeWeight)
     }
-    let sections = [MacSidebarSection(id: 0, title: nil, rows: rows)]
+    let sections = [MacSidebarSection(id: .init(index: 0), title: nil, rows: rows)]
     if model.sections.map({ $0.rows.map(\.title) }) != sections.map({ $0.rows.map(\.title) })
       || model.sections.first?.rows.map(\.badge) != rows.map(\.badge)
       || model.sections.first?.rows.map(\.symbol) != rows.map(\.symbol)

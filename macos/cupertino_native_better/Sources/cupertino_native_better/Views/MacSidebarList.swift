@@ -25,7 +25,13 @@ struct MacSidebarRow: Identifiable {
 
 /// A group of sidebar rows under an optional header.
 struct MacSidebarSection: Identifiable {
-  let id: Int
+  // SwiftUI implicitly tags section headers with their IDs. Keep them
+  // distinct from the integer row tags used by List(selection:).
+  struct ID: Hashable {
+    let index: Int
+  }
+
+  let id: ID
   var title: String?
   var rows: [MacSidebarRow]
 }
@@ -63,7 +69,7 @@ final class MacSidebarModel: ObservableObject {
         return MacSidebarModel.row(next, from: item)
       }
       let title = section["title"] as? String
-      return MacSidebarSection(id: s, title: title?.isEmpty == false ? title : nil, rows: rows)
+      return MacSidebarSection(id: .init(index: s), title: title?.isEmpty == false ? title : nil, rows: rows)
     }
   }
 
