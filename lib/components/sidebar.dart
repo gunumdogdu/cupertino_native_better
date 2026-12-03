@@ -67,7 +67,9 @@ class CNSidebarItem {
       other is CNSidebarItem &&
       other.title == title &&
       other.sfSymbol?.name == sfSymbol?.name &&
+      other.sfSymbol?.weight == sfSymbol?.weight &&
       other.activeSfSymbol?.name == activeSfSymbol?.name &&
+      other.activeSfSymbol?.weight == activeSfSymbol?.weight &&
       other.customIcon == customIcon &&
       other.activeCustomIcon == activeCustomIcon &&
       other.imageAsset?.assetPath == imageAsset?.assetPath &&
@@ -80,7 +82,9 @@ class CNSidebarItem {
   int get hashCode => Object.hash(
     title,
     sfSymbol?.name,
+    sfSymbol?.weight,
     activeSfSymbol?.name,
+    activeSfSymbol?.weight,
     customIcon,
     activeCustomIcon,
     imageAsset?.assetPath,
@@ -299,6 +303,11 @@ class _CNSidebarState extends State<CNSidebar> {
         'title': e.title,
         if (e.sfSymbol != null) 'sfSymbol': e.sfSymbol!.name,
         if (e.activeSfSymbol != null) 'activeSfSymbol': e.activeSfSymbol!.name,
+        if (e.sfSymbol?.weight != null)
+          'sfSymbolWeight': e.sfSymbol!.weight!.name,
+        if ((e.activeSfSymbol ?? e.sfSymbol)?.weight != null)
+          'activeSfSymbolWeight':
+              (e.activeSfSymbol ?? e.sfSymbol)!.weight!.name,
         if (plainImage != null) 'image': plainImage,
         if (activeImage != null) 'activeImage': activeImage,
         if (plainIcon != null) 'iconBytes': plainIcon,

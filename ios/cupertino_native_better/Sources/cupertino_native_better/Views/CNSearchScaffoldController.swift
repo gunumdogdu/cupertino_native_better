@@ -26,6 +26,8 @@ class CNSearchScaffoldController: UITabBarController, UISearchResultsUpdating, U
         let activeSfSymbol: String?
         let isSearch: Bool
         let index: Int
+        /// `CNSymbol.weight` of the tab's symbol.
+        var weight: String? = nil
     }
 
     init(viewId: Int64, args: [String: Any]?, messenger: FlutterBinaryMessenger) {
@@ -80,6 +82,7 @@ class CNSearchScaffoldController: UITabBarController, UISearchResultsUpdating, U
         let labels = (args["labels"] as? [String]) ?? []
         let symbols = (args["sfSymbols"] as? [String]) ?? []
         let activeSymbols = (args["activeSfSymbols"] as? [String]) ?? []
+        let weights = ((args["sfSymbolWeights"] as? [Any]) ?? []).map { $0 as? String }
         let searchFlags = (args["searchFlags"] as? [Bool]) ?? []
         let selectedIndex = (args["selectedIndex"] as? Int) ?? 0
 
@@ -115,7 +118,8 @@ class CNSearchScaffoldController: UITabBarController, UISearchResultsUpdating, U
                 sfSymbol: i < symbols.count ? symbols[i] : nil,
                 activeSfSymbol: i < activeSymbols.count ? activeSymbols[i] : nil,
                 isSearch: isSearch,
-                index: i
+                index: i,
+                weight: i < weights.count ? weights[i] : nil
             )
         }
 
@@ -175,7 +179,7 @@ class CNSearchScaffoldController: UITabBarController, UISearchResultsUpdating, U
                 var image: UIImage?
 
                 if let symbol = config.sfSymbol, !symbol.isEmpty {
-                    image = UIImage(systemName: symbol)
+                    image = CNSymbolWeight.apply(config.weight, to: UIImage(systemName: symbol))
                 }
 
                 let tab = UITab(title: title, image: image, identifier: identifier) { [weak self] tab in

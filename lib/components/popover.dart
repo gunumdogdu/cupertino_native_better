@@ -751,6 +751,7 @@ Map<String, Object?> debugEncodePopoverContent(
         if (row.checkedIcon case final icon?) ...{
           'checkedSymbol': icon.name,
           if (icon.size != 24) 'checkedSymbolSize': icon.size,
+          'checkedSymbolWeight': ?icon.weight?.name,
           if (icon.color != null)
             'checkedSymbolColor': context != null && context.mounted
                 ? resolveColorToArgb(icon.color, context)
@@ -769,6 +770,7 @@ Map<String, Object?> debugEncodePopoverContent(
         'enabled': toggle.enabled,
         if (toggle.subtitle != null) 'subtitle': toggle.subtitle,
         if (toggle.symbol != null) 'sfSymbol': toggle.symbol!.name,
+        'sfSymbolWeight': ?toggle.symbol?.weight?.name,
       },
   ],
   'actions': [

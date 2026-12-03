@@ -12,6 +12,8 @@ class CupertinoSegmentedControlPlatformView: NSObject, FlutterPlatformView {
   private var perSymbolPalettes: [[UIColor]] = []
   private var perSymbolModes: [String?] = []
   private var perSymbolGradientEnabled: [NSNumber?] = []
+  /// `CNSymbol.weight` per segment, or nil for the default.
+  private var perSymbolWeights: [String?] = []
   private var defaultIconSize: CGFloat? = nil
   private var defaultIconColor: UIColor? = nil
   private var defaultIconPalette: [UIColor] = []
@@ -190,6 +192,7 @@ class CupertinoSegmentedControlPlatformView: NSObject, FlutterPlatformView {
     perSymbolPalettes = ((dict["sfSymbolPaletteColors"] as? [[NSNumber]]) ?? []).map { $0.map { Self.colorFromARGB($0.intValue) } }
     perSymbolModes = ((dict["sfSymbolRenderingModes"] as? [Any]) ?? []).map { $0 as? String }
     perSymbolGradientEnabled = ((dict["sfSymbolGradientEnabled"] as? [Any]) ?? []).map { $0 as? NSNumber }
+    perSymbolWeights = ((dict["sfSymbolWeights"] as? [Any]) ?? []).map { $0 as? String }
   }
 
   /// The label style on this control only, for its normal and selected
@@ -242,6 +245,9 @@ class CupertinoSegmentedControlPlatformView: NSObject, FlutterPlatformView {
         if let size = (idx < perSymbolSizes.count ? perSymbolSizes[idx] : nil) ?? defaultIconSize {
           let cfg = UIImage.SymbolConfiguration(pointSize: size)
           if let newImg = image.applyingSymbolConfiguration(cfg) { image = newImg }
+        }
+        if idx < perSymbolWeights.count {
+          image = CNSymbolWeight.apply(perSymbolWeights[idx], to: image) ?? image
         }
         // Rendering mode selection
         let mode = (idx < perSymbolModes.count ? perSymbolModes[idx] : nil) ?? defaultIconRenderingMode

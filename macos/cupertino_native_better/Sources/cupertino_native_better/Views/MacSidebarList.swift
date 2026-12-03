@@ -15,6 +15,9 @@ struct MacSidebarRow: Identifiable {
   var activeImage: NSImage?
   /// The badge text; `MacSidebarRow.dotBadge` for a dot without a count.
   var badge: String?
+  /// `CNSymbol.weight` of the symbol and of the selected symbol.
+  var weight: String? = nil
+  var activeWeight: String? = nil
 
   /// What `CNTabBarItem.dotBadge` sends: a dot instead of a count.
   static let dotBadge = "\u{200B}"
@@ -80,7 +83,9 @@ final class MacSidebarModel: ObservableObject {
       activeSymbol: active?.isEmpty == false ? active : nil,
       image: image,
       activeImage: activeImage,
-      badge: badge?.isEmpty == false ? badge : nil)
+      badge: badge?.isEmpty == false ? badge : nil,
+      weight: item["sfSymbolWeight"] as? String,
+      activeWeight: item["activeSfSymbolWeight"] as? String)
   }
 
   private static func loadImage(_ data: [String: Any]?, iconBytes: Any?) -> NSImage? {
@@ -246,6 +251,7 @@ private struct MacSidebarRowView: View {
         .frame(width: 18, height: 18)
     } else if let symbol = selected ? (row.activeSymbol ?? row.symbol) : row.symbol {
       Image(systemName: symbol)
+        .cnSymbolWeight(selected ? row.activeWeight : row.weight)
     } else if iconsOnly {
       Image(systemName: "circle")
     }

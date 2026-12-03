@@ -22,6 +22,9 @@ class CupertinoTabBarSearchPlatformView: NSObject, FlutterPlatformView, UITabBar
     /// own magnifying glass when they are the default.
     private var searchSymbol: String = "magnifyingglass"
     private var searchActiveSymbol: String = "magnifyingglass"
+    /// `CNSymbol.weight` of those symbols; nil for the default.
+    private var searchSymbolWeight: String?
+    private var searchActiveSymbolWeight: String?
     /// `CNTabBarSearchStyle.iconSize`, `iconColor` and `activeIconColor`.
     private var searchIconSize: CGFloat?
     private var searchIconColor: UIColor?
@@ -57,6 +60,8 @@ class CupertinoTabBarSearchPlatformView: NSObject, FlutterPlatformView, UITabBar
             searchLabel = (dict["searchLabel"] as? String) ?? "Search"
             searchSymbol = (dict["searchSymbol"] as? String) ?? "magnifyingglass"
             searchActiveSymbol = (dict["searchActiveSymbol"] as? String) ?? searchSymbol
+            searchSymbolWeight = dict["searchSymbolWeight"] as? String
+            searchActiveSymbolWeight = dict["searchActiveSymbolWeight"] as? String
             if let style = dict["searchStyle"] as? [String: Any] {
                 if let n = style["iconSize"] as? NSNumber, n.doubleValue > 0 {
                     searchIconSize = CGFloat(n.doubleValue)
@@ -194,17 +199,20 @@ class CupertinoTabBarSearchPlatformView: NSObject, FlutterPlatformView, UITabBar
     private func applySearchIcon(to item: UITabBarItem) {
         let custom = searchSymbol != "magnifyingglass" || searchActiveSymbol != searchSymbol
             || searchIconSize != nil || searchIconColor != nil || searchActiveIconColor != nil
+            || searchSymbolWeight != nil || searchActiveSymbolWeight != nil
         guard custom else { return }
         let config = searchIconSize.map { UIImage.SymbolConfiguration(pointSize: $0) }
-        func symbol(_ name: String, _ color: UIColor?) -> UIImage? {
-            let base = config.flatMap { UIImage(systemName: name, withConfiguration: $0) } ?? UIImage(systemName: name)
+        func symbol(_ name: String, _ color: UIColor?, _ weight: String?) -> UIImage? {
+            let base = CNSymbolWeight.apply(
+                weight,
+                to: config.flatMap { UIImage(systemName: name, withConfiguration: $0) } ?? UIImage(systemName: name))
             guard let color else { return base?.withRenderingMode(.alwaysTemplate) }
             return base?.withTintColor(color, renderingMode: .alwaysOriginal)
         }
-        if let image = symbol(searchSymbol, searchIconColor ?? unselectedTintColor) {
+        if let image = symbol(searchSymbol, searchIconColor ?? unselectedTintColor, searchSymbolWeight) {
             item.image = image
         }
-        if let image = symbol(searchActiveSymbol, searchActiveIconColor) {
+        if let image = symbol(searchActiveSymbol, searchActiveIconColor, searchActiveSymbolWeight) {
             item.selectedImage = image
         }
     }

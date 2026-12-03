@@ -914,6 +914,7 @@ class _CNToolbarState extends State<CNToolbar> with ModalHideMixin<CNToolbar> {
         'color': color(icon.color),
         'mode': icon.mode?.name,
         'palette': icon.paletteColors?.map(color).toList(),
+        'weight': ?icon.weight?.name,
       };
     }
     return null;

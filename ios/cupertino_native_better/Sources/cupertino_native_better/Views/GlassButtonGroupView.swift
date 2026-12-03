@@ -62,7 +62,8 @@ struct GlassButtonGroupSwiftUI: View {
       glassEffectInteractive: button.glassEffectInteractive && !viewModel.blocked,
       namespace: namespace,
       config: button.config,
-      badgeCount: nil
+      badgeCount: nil,
+      iconWeight: button.iconWeight
       // NOTE: `applyOwnGlass` left at its default `true` — each button
       // applies its own `.glassEffect()` so the Button's gesture
       // recognizer wraps the glass (taps work). The single-outer-glass
@@ -227,6 +228,8 @@ struct GlassButtonData: Identifiable {
   let menuLabels: [String]?
   let menuSfSymbols: [String]?
   let onMenuSelected: ((Int) -> Void)?
+  /// `CNSymbol.weight` of the SF Symbol; nil draws the default.
+  var iconWeight: Font.Weight? = nil
   
   var isPopup: Bool {
     guard let labels = menuLabels, !labels.isEmpty else { return false }
@@ -423,7 +426,8 @@ class GlassButtonGroupPlatformView: NSObject, FlutterPlatformView {
             badgeCount: badgeCount,
             menuLabels: menuLabels,
             menuSfSymbols: menuSfSymbols,
-            onMenuSelected: onMenuSelected
+            onMenuSelected: onMenuSelected,
+            iconWeight: CNSymbolWeight.fontWeight(buttonDict["iconWeight"])
           )
           buttons.append(buttonData)
         }
@@ -749,7 +753,8 @@ class GlassButtonGroupPlatformView: NSObject, FlutterPlatformView {
       badgeCount: badgeCount,
       menuLabels: menuLabels,
       menuSfSymbols: menuSfSymbols,
-      onMenuSelected: onMenuSelected
+      onMenuSelected: onMenuSelected,
+      iconWeight: CNSymbolWeight.fontWeight(buttonDict["iconWeight"])
     )
 
     viewModel.updateButton(at: index, with: buttonData)
@@ -885,7 +890,8 @@ class GlassButtonGroupPlatformView: NSObject, FlutterPlatformView {
         badgeCount: badgeCount,
         menuLabels: menuLabels,
         menuSfSymbols: menuSfSymbols,
-        onMenuSelected: onMenuSelected
+        onMenuSelected: onMenuSelected,
+        iconWeight: CNSymbolWeight.fontWeight(buttonDict["iconWeight"])
       )
       newButtons.append(buttonData)
     }

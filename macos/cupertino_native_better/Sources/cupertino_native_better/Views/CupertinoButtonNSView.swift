@@ -466,7 +466,8 @@ class CupertinoButtonNSView: NSView {
       glassEffectId: glassEffectId,
       glassEffectInteractive: glassEffectInteractive,
       config: config,
-      badgeCount: nil
+      badgeCount: nil,
+      iconWeight: icon.isSymbol ? CNSymbolWeight.swiftUIWeight(icon.weight) : nil
     )
     let base = AnyView(swiftUIButton)
     swiftUIBase = base
@@ -534,6 +535,8 @@ struct IconSource {
   var color: NSColor?
   var mode: String?
   var palette: [NSColor] = []
+  /// `CNSymbol.weight`; nil draws the default weight.
+  var weight: String?
 
   /// Whether the image is the SF Symbol (no other source wins over it).
   var isSymbol: Bool {
@@ -551,6 +554,7 @@ struct IconSource {
     color = (dict["buttonIconColor"] as? NSNumber).map { ImageUtils.colorFromARGB($0.intValue) }
     mode = dict["buttonIconRenderingMode"] as? String
     palette = ((dict["buttonIconPaletteColors"] as? [NSNumber]) ?? []).map { ImageUtils.colorFromARGB($0.intValue) }
+    weight = (dict["buttonIconWeight"] as? String).flatMap { $0.isEmpty ? nil : $0 }
   }
 
   /// Applies a `setButtonIcon` update: a new source replaces the old one;
@@ -572,6 +576,7 @@ struct IconSource {
     if let c = args["buttonIconColor"] as? NSNumber { color = ImageUtils.colorFromARGB(c.intValue) }
     if let m = args["buttonIconRenderingMode"] as? String { mode = m }
     if let p = args["buttonIconPaletteColors"] as? [NSNumber] { palette = p.map { ImageUtils.colorFromARGB($0.intValue) } }
+    if let w = args["buttonIconWeight"] as? String { weight = w.isEmpty ? nil : w }
   }
 
   /// The image to show, by the iOS priority: image asset or bytes, then a
@@ -589,6 +594,9 @@ struct IconSource {
       if image != nil { return image }
     }
     guard let name = symbolName else { return nil }
-    return ImageUtils.symbolImage(name: name, size: size, color: color, mode: mode, palette: palette)
+    return ImageUtils.symbolImage(
+      name: name, size: size, color: color, mode: mode, palette: palette,
+      weight: CNSymbolWeight.fontWeight(weight) ?? .regular
+    )
   }
 }

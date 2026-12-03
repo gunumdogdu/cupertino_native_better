@@ -240,7 +240,8 @@ enum MacMenuBuilder {
       size: size.map { min($0, maxImageSize) },
       color: color,
       mode: level.mode(i),
-      palette: level.palette(i))
+      palette: level.palette(i),
+      weight: CNSymbolWeight.fontWeight(level.weight(i)) ?? .regular)
   }
 }
 
@@ -358,6 +359,9 @@ struct MacMenuLevel {
   func size(_ i: Int) -> CGFloat? {
     (slot("sfSymbolSizes", i) as? NSNumber).map { CGFloat(truncating: $0) }
   }
+
+  /// `CNSymbol.weight` (`"semibold"`), or nil for the default.
+  func weight(_ i: Int) -> String? { string("sfSymbolWeights", i) }
 
   func customIconColor(_ i: Int) -> NSColor? {
     (slot("customIconColors", i) as? NSNumber).map { ImageUtils.colorFromARGB($0.intValue) }

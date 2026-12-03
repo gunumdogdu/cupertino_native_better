@@ -19,6 +19,8 @@ class CupertinoSegmentedControlNSView: NSView {
   private var perSymbolColors: [NSColor?] = []
   private var perSymbolPalettes: [[NSColor]] = []
   private var perSymbolModes: [String?] = []
+  /// `CNSymbol.weight` per segment, or nil for the default.
+  private var perSymbolWeights: [String?] = []
   private var defaultIconSize: CGFloat? = nil
   private var defaultIconColor: NSColor? = nil
   private var defaultIconPalette: [NSColor] = []
@@ -148,6 +150,7 @@ class CupertinoSegmentedControlNSView: NSView {
       (($0 as? [Any]) ?? []).compactMap { ($0 as? NSNumber).map { Self.colorFromARGB($0.intValue) } }
     }
     perSymbolModes = ((dict["sfSymbolRenderingModes"] as? [Any]) ?? []).map { $0 as? String }
+    perSymbolWeights = ((dict["sfSymbolWeights"] as? [Any]) ?? []).map { $0 as? String }
   }
 
   /// The label font (#143). An `NSSegmentedControl` has one font for all
@@ -204,7 +207,8 @@ class CupertinoSegmentedControlNSView: NSView {
   private func symbolImage(_ i: Int, description: String, selected: Bool) -> NSImage? {
     guard let image = NSImage(systemSymbolName: symbols[i], accessibilityDescription: description) else { return nil }
     let requested = (i < perSymbolSizes.count ? perSymbolSizes[i] : nil) ?? defaultIconSize ?? 24
-    let size = NSImage.SymbolConfiguration(pointSize: max(8, 13 * requested / 24), weight: .regular, scale: .large)
+    let weight = CNSymbolWeight.fontWeight(i < perSymbolWeights.count ? perSymbolWeights[i] : nil) ?? .regular
+    let size = NSImage.SymbolConfiguration(pointSize: max(8, 13 * requested / 24), weight: weight, scale: .large)
     guard !selected, let colors = colorConfiguration(i) else {
       return image.withSymbolConfiguration(size) ?? image
     }

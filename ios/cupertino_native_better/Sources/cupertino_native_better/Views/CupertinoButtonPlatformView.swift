@@ -70,6 +70,7 @@ class CupertinoButtonPlatformView: NSObject, FlutterPlatformView {
     var imageData: Data? = nil
     var imageFormat: String? = nil
     var iconSize: CGFloat? = nil
+    var iconWeight: String? = nil
     var iconColor: UIColor? = nil
     var makeRound: Bool = false
     var isDark: Bool = false
@@ -108,6 +109,7 @@ class CupertinoButtonPlatformView: NSObject, FlutterPlatformView {
       if let f = dict["buttonImageFormat"] as? String { imageFormat = f }
       if let s = dict["buttonIconName"] as? String { iconName = s }
       if let s = dict["buttonIconSize"] as? NSNumber { iconSize = CGFloat(truncating: s) }
+      if let w = dict["buttonIconWeight"] as? String { iconWeight = w }
       if let c = dict["buttonIconColor"] as? NSNumber { iconColor = Self.colorFromARGB(c.intValue) }
       if let r = dict["round"] as? NSNumber {
         makeRound = r.boolValue
@@ -232,6 +234,7 @@ class CupertinoButtonPlatformView: NSObject, FlutterPlatformView {
     // Handle SF Symbol (lowest priority)
     if finalImage == nil, let name = iconName, var image = UIImage(systemName: name) {
       if let sz = iconSize { image = image.applyingSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: sz)) ?? image }
+      image = CNSymbolWeight.apply(iconWeight, to: image) ?? image
       if let mode = iconMode {
         switch mode {
         case "hierarchical":
@@ -598,6 +601,7 @@ class CupertinoButtonPlatformView: NSObject, FlutterPlatformView {
             if let s = args["buttonIconSize"] as? NSNumber {
               image = img.applyingSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: CGFloat(truncating: s))) ?? img
             }
+            image = CNSymbolWeight.apply(args["buttonIconWeight"], to: image)
             if let mode = args["buttonIconRenderingMode"] as? String, let img0 = image {
               var img = img0
               switch mode {

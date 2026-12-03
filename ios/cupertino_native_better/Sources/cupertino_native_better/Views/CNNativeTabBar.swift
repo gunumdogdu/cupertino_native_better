@@ -74,7 +74,8 @@ final class CNNativeTabBarManager: NSObject {
             if let acc = args?["bottomAccessory"] as? [String: Any] {
                 store?.accessory = CNMinTabConfig.Accessory(
                     text: acc["text"] as? String ?? "",
-                    symbol: acc["sfSymbol"] as? String)
+                    symbol: acc["sfSymbol"] as? String,
+                    weight: acc["sfSymbolWeight"] as? String)
             } else {
                 store?.accessory = nil  // hide
             }
@@ -308,16 +309,21 @@ struct CNMinTabConfig {
         let isProminent: Bool
         var badge: Int?
         var listItems: [ListItem]?
+        /// `CNSymbol.weight` of the symbol and of the selected symbol.
+        var weight: String? = nil
+        var activeWeight: String? = nil
     }
     struct ListItem {
         let title: String
         let subtitle: String?
         let symbol: String?
         let chevron: Bool
+        var weight: String? = nil
     }
     struct Accessory {
         let text: String
         let symbol: String?
+        var weight: String? = nil
     }
 
     let tabs: [Tab]
@@ -343,12 +349,16 @@ struct CNMinTabConfig {
                 isSearch: d["isSearch"] as? Bool ?? false,
                 isProminent: d["isProminent"] as? Bool ?? false,
                 badge: d["badgeCount"] as? Int,
-                listItems: items.map { CNMinTabConfig.parseItems($0) }
+                listItems: items.map { CNMinTabConfig.parseItems($0) },
+                weight: d["sfSymbolWeight"] as? String,
+                activeWeight: d["activeSfSymbolWeight"] as? String
             )
         }
         minimizeBehavior = args["minimizeBehavior"] as? String ?? "onScrollDown"
         if let acc = args["bottomAccessory"] as? [String: Any] {
-            accessory = Accessory(text: acc["text"] as? String ?? "", symbol: acc["sfSymbol"] as? String)
+            accessory = Accessory(
+                text: acc["text"] as? String ?? "", symbol: acc["sfSymbol"] as? String,
+                weight: acc["sfSymbolWeight"] as? String)
         } else {
             accessory = nil
         }
@@ -368,7 +378,8 @@ struct CNMinTabConfig {
                 title: i["title"] as? String ?? "",
                 subtitle: i["subtitle"] as? String,
                 symbol: i["leadingSfSymbol"] as? String,
-                chevron: i["showChevron"] as? Bool ?? false
+                chevron: i["showChevron"] as? Bool ?? false,
+                weight: i["leadingSfSymbolWeight"] as? String
             )
         }
     }
@@ -451,23 +462,30 @@ struct CNMinimizingTabView: View {
             ForEach(store.tabs.indices, id: \.self) { index in
                 let tab = store.tabs[index]
                 let badgeText: Text? = (tab.badge ?? 0) > 0 ? Text("\(tab.badge!)") : nil
-                let symbol = store.selection == index ? tab.activeSymbol ?? tab.symbol : tab.symbol
-                Tab(tab.title.isEmpty ? (tab.isSearch ? "Search" : "Tab \(index + 1)") : tab.title,
-                    systemImage: symbol ?? (tab.isSearch ? "magnifyingglass" : "circle"),
-                    value: index,
-                    role: role(of: tab)) {
-                    Group {
-                        if tab.isSearch {
-                            searchContent(items: tab.listItems ?? [],
-                                          title: tab.title.isEmpty ? "Search" : tab.title,
-                                          tabIndex: index)
-                        } else {
-                            regularContent(tab: tab, index: index)
-                        }
+                let selected = store.selection == index
+                let symbol = selected ? tab.activeSymbol ?? tab.symbol : tab.symbol
+                let systemImage = symbol ?? (tab.isSearch ? "magnifyingglass" : "circle")
+                let weight = selected ? tab.activeWeight : tab.weight
+                let title = tab.title.isEmpty ? (tab.isSearch ? "Search" : "Tab \(index + 1)") : tab.title
+                if CNSymbolWeight.symbolWeight(weight) != nil,
+                   let image = CNSymbolWeight.apply(
+                       weight,
+                       to: UIImage(systemName: systemImage + ".fill") ?? UIImage(systemName: systemImage)) {
+                    // `CNSymbol.weight`: the tab bar takes the symbol as an
+                    // image drawn at that weight. A system image gets the
+                    // tab bar's fill variant; this image is given it here.
+                    Tab(value: index, role: role(of: tab)) {
+                        tabContent(tab, index: index)
+                    } label: {
+                        Label { Text(title) } icon: { Image(uiImage: image) }
                     }
-                    .toolbarVisibility(store.barHidden ? .hidden : .visible, for: .tabBar)
+                    .badge(badgeText)
+                } else {
+                    Tab(title, systemImage: systemImage, value: index, role: role(of: tab)) {
+                        tabContent(tab, index: index)
+                    }
+                    .badge(badgeText)
                 }
-                .badge(badgeText)
             }
         }
         .modifier(CNTabSidebarModifier(enabled: store.sidebar))
@@ -565,6 +583,20 @@ struct CNMinimizingTabView: View {
         .listStyle(.plain)
     }
 
+    /// A tab's content: its search page, list or the Flutter view.
+    private func tabContent(_ tab: CNMinTabConfig.Tab, index: Int) -> some View {
+        Group {
+            if tab.isSearch {
+                searchContent(items: tab.listItems ?? [],
+                              title: tab.title.isEmpty ? "Search" : tab.title,
+                              tabIndex: index)
+            } else {
+                regularContent(tab: tab, index: index)
+            }
+        }
+        .toolbarVisibility(store.barHidden ? .hidden : .visible, for: .tabBar)
+    }
+
     @ToolbarContentBuilder
     private func closeToolbar() -> some ToolbarContent {
         if store.showCloseButton {
@@ -595,6 +627,7 @@ struct CNMinimizingTabView: View {
         HStack(spacing: 12) {
             if let symbol = item.symbol {
                 Image(systemName: symbol)
+                    .cnSymbolWeight(item.weight)
                     .foregroundStyle(.gray)
                     .frame(width: 40, height: 40)
                     .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: 8))
@@ -620,7 +653,9 @@ struct CNMinimizingTabView: View {
         } label: {
             HStack(spacing: 6) {
                 if let symbol = accessory.symbol {
-                    Image(systemName: symbol).accessibilityHidden(true)
+                    Image(systemName: symbol)
+                        .cnSymbolWeight(accessory.weight)
+                        .accessibilityHidden(true)
                 }
                 Text(accessory.text).fontWeight(.semibold)
             }

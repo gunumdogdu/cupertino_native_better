@@ -23,6 +23,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
   // label (not just the icon) in the system red destructive color.
   private var isDestructive: [Bool] = []
   private var itemSizes: [Any] = []
+  private var itemWeights: [Any] = []
   private var itemColors: [Any] = []
   private var itemModes: [String?] = []
   private var itemPalettes: [[NSNumber]] = []
@@ -50,6 +51,8 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
   private var btnIconColor: UIColor? = nil
   private var btnIconMode: String? = nil
   private var btnIconPalette: [UIColor] = []
+  /// `CNSymbol.weight` of the button's symbol; nil draws the default.
+  private var btnIconWeight: String? = nil
   /// The title, kept so an icon change doesn't drop it (#141).
   private var currentTitle: String? = nil
   /// The newest title Flutter sent, set at once or held until the view has
@@ -140,6 +143,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
       if let f = dict["buttonImageFormat"] as? String { btnImageFormat = f }
       if let s = dict["buttonIconName"] as? String { iconName = s }
       if let s = dict["buttonIconSize"] as? NSNumber { iconSize = CGFloat(truncating: s) }
+      if let w = dict["buttonIconWeight"] as? String, !w.isEmpty { self.btnIconWeight = w }
       if let c = dict["buttonIconColor"] as? NSNumber { iconColor = Self.colorFromARGB(c.intValue) }
       if let r = dict["round"] as? NSNumber { makeRound = r.boolValue }
       if let v = dict["isDark"] as? NSNumber { isDark = v.boolValue }
@@ -161,6 +165,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
       if let c = dict["checked"] as? [NSNumber] { self.checked = c.map { $0.boolValue } }
       if let d = dict["isDestructive"] as? [NSNumber] { self.isDestructive = d.map { $0.boolValue } }
       sizes = (dict["sfSymbolSizes"] as? [Any]) ?? []
+      self.itemWeights = (dict["sfSymbolWeights"] as? [Any]) ?? []
       colors = (dict["sfSymbolColors"] as? [Any]) ?? []
       if let modes = dict["sfSymbolRenderingModes"] as? [String?] { self.itemModes = modes }
       if let palettes = dict["sfSymbolPaletteColors"] as? [[NSNumber]] { self.itemPalettes = palettes }
@@ -351,6 +356,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
           let sizes = (args["sfSymbolSizes"] as? [NSNumber]) ?? []
           let colors = (args["sfSymbolColors"] as? [NSNumber]) ?? []
           self.itemSizes = sizes
+          self.itemWeights = (args["sfSymbolWeights"] as? [Any]) ?? []
           self.itemColors = colors
           self.itemModes = (args["sfSymbolRenderingModes"] as? [String?]) ?? []
           self.itemPalettes = (args["sfSymbolPaletteColors"] as? [[NSNumber]]) ?? []
@@ -390,6 +396,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
           // Update cached props
           if let name = args["buttonIconName"] as? String { self.btnIconName = name }
           if let s = args["buttonIconSize"] as? NSNumber { self.btnIconSize = CGFloat(truncating: s) }
+          if let w = args["buttonIconWeight"] as? String { self.btnIconWeight = w.isEmpty ? nil : w }
           if let c = args["buttonIconColor"] as? NSNumber { self.btnIconColor = Self.colorFromARGB(c.intValue) }
           if let m = args["buttonIconRenderingMode"] as? String { self.btnIconMode = m }
           if let pal = args["buttonIconPaletteColors"] as? [NSNumber] { self.btnIconPalette = pal.map { Self.colorFromARGB($0.intValue) } }
@@ -536,6 +543,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
     level.checkedImages = checkedImages
     level.isDestructive = isDestructive
     level.sizes = itemSizes
+    level.weights = itemWeights
     level.colors = itemColors
     level.modes = itemModes
     level.palettes = itemPalettes
@@ -726,6 +734,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
     if let sz = btnIconSize {
       image = image.applyingSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: sz)) ?? image
     }
+    image = CNSymbolWeight.apply(btnIconWeight, to: image) ?? image
     if let mode = btnIconMode {
       switch mode {
       case "hierarchical":
@@ -759,6 +768,17 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
 
   @available(iOS 15.0, *)
   private func makeButtonSymbolConfiguration() -> UIImage.SymbolConfiguration? {
+    // The button applies this over the image's own configuration, so the
+    // weight has to be in it too.
+    guard let weight = CNSymbolWeight.symbolWeight(btnIconWeight) else {
+      return makeButtonColorConfiguration()
+    }
+    let weighted = UIImage.SymbolConfiguration(weight: weight)
+    return makeButtonColorConfiguration()?.applying(weighted) ?? weighted
+  }
+
+  @available(iOS 15.0, *)
+  private func makeButtonColorConfiguration() -> UIImage.SymbolConfiguration? {
     if let mode = btnIconMode {
       switch mode {
       case "hierarchical":

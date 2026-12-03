@@ -228,6 +228,10 @@ class _CNSearchScaffoldState extends State<CNSearchScaffold> {
       'labels': labels,
       'sfSymbols': symbols,
       'activeSfSymbols': activeSymbols,
+      if (widget.items.any((e) => e.icon?.weight != null))
+        'sfSymbolWeights': widget.items
+            .map((e) => e.icon?.weight?.name)
+            .toList(),
       'searchFlags': searchFlags,
       'selectedIndex': widget.currentIndex,
       'isDark': _isDark,

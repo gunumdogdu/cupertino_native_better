@@ -21,6 +21,9 @@ struct GlassButtonSwiftUI: View {
   @Namespace private var namespace
   let config: GlassButtonConfig
   let badgeCount: Int?
+  /// `CNSymbol.weight` of an SF Symbol named by `iconName`; nil draws the
+  /// default.
+  var iconWeight: Font.Weight? = nil
 
   /// `prominentClearGlass` tints the glass itself with [tint], so its content
   /// is white, as on `prominentGlass`.
@@ -38,7 +41,7 @@ struct GlassButtonSwiftUI: View {
             .foregroundColor(isProminentClear ? (iconColor ?? .white) : (tint != nil ? tint : iconColor))
         } else if let iconName = iconName {
           Image(systemName: iconName)
-            .font(.system(size: iconSize))
+            .font(.system(size: iconSize, weight: iconWeight ?? .regular))
             .foregroundColor(isProminentClear ? (iconColor ?? .white) : iconColor)
         }
 

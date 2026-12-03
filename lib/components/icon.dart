@@ -114,6 +114,7 @@ class _CNIconState extends State<CNIcon> {
   int? _lastColor;
   String? _lastMode;
   bool? _lastGradient;
+  String? _lastWeight;
   CNSymbolEffect? _lastEffect;
   Object? _lastEffectTrigger;
   CNSymbolReplaceTransition? _lastReplaceTransition;
@@ -286,6 +287,8 @@ class _CNIconState extends State<CNIcon> {
           'iconColor': argb,
         if (mode != null) 'iconRenderingMode': mode.name,
         if (gradient != null) 'iconGradientEnabled': gradient == true,
+        if (imageAsset == null && widget.symbol?.weight != null)
+          'iconWeight': widget.symbol!.weight!.name,
         if (paletteColors != null)
           'iconPaletteColors': paletteColors
               .map((c) => resolveColorToArgb(c, context))
@@ -366,6 +369,7 @@ class _CNIconState extends State<CNIcon> {
       );
       _lastMode = (widget.mode ?? widget.symbol!.mode)?.name;
       _lastGradient = widget.gradient ?? widget.symbol!.gradient;
+      _lastWeight = widget.symbol!.weight?.name;
     } else {
       // Custom icon case
       _lastName = '';
@@ -474,6 +478,15 @@ class _CNIconState extends State<CNIcon> {
         style['iconGradientEnabled'] = gradient;
       }
       _lastGradient = gradient;
+      hasStyleChanges = true;
+    }
+    final weight = widget.imageAsset == null
+        ? widget.symbol?.weight?.name
+        : null;
+    if (_lastWeight != weight) {
+      // An empty name goes back to the system's weight.
+      style['iconWeight'] = weight ?? '';
+      _lastWeight = weight;
       hasStyleChanges = true;
     }
 

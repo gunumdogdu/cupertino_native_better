@@ -537,6 +537,7 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
   String? _lastSemanticLabel;
   String? _lastIconName;
   double? _lastIconSize;
+  CNSymbolWeight? _lastIconWeight;
   int? _lastIconColor;
   double? _intrinsicWidth;
   CNButtonStyle? _lastStyle;
@@ -968,6 +969,8 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
         'buttonIconPaletteColors': capturedButtonPaletteColors,
       if (widget.buttonIcon?.gradient != null)
         'buttonIconGradientEnabled': widget.buttonIcon!.gradient,
+      if (widget.buttonIcon?.weight != null)
+        'buttonIconWeight': widget.buttonIcon!.weight!.name,
       'preserveTopToBottomOrder': widget.preserveTopToBottomOrder,
       if (widget.buttonLabel != null && widget._hasButtonImage) ...{
         'imagePlacement': widget.imagePlacement.name,
@@ -1122,6 +1125,7 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
     _lastSemanticLabel = widget.semanticLabel;
     _lastIconName = widget.buttonIcon?.name;
     _lastIconSize = widget.buttonIcon?.size;
+    _lastIconWeight = widget.buttonIcon?.weight;
     _lastIconColor = resolveColorToArgb(widget.buttonIcon?.color, context);
     _lastStyle = widget.buttonStyle;
     _lastRtl = nativeRtl(context, widget.textDirection);
@@ -1401,6 +1405,11 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
         if (_lastIconColor != iconColor && iconColor != null) {
           updates['buttonIconColor'] = iconColor;
           _lastIconColor = iconColor;
+        }
+        if (_lastIconWeight != widget.buttonIcon?.weight) {
+          // An empty name goes back to the system's weight.
+          updates['buttonIconWeight'] = widget.buttonIcon?.weight?.name ?? '';
+          _lastIconWeight = widget.buttonIcon?.weight;
         }
         if (widget.buttonIcon?.mode != null) {
           updates['buttonIconRenderingMode'] = widget.buttonIcon!.mode!.name;

@@ -194,6 +194,9 @@ final class CNTabRailStore: ObservableObject {
         var image: UIImage?
         var activeImage: UIImage?
         var badge: String
+        /// `CNSymbol.weight` of the symbol and of the selected symbol.
+        var weight: String? = nil
+        var activeWeight: String? = nil
     }
 
     @Published var items: [Item] = []
@@ -235,6 +238,8 @@ final class CNTabRailStore: ObservableObject {
         let symbols = dict["sfSymbols"] as? [String] ?? []
         let activeSymbols = dict["activeSfSymbols"] as? [String] ?? []
         let badges = dict["badges"] as? [String] ?? []
+        let weights = (dict["sfSymbolWeights"] as? [Any] ?? []).map { $0 as? String }
+        let activeWeights = (dict["activeSfSymbolWeights"] as? [Any] ?? []).map { $0 as? String }
         let icons = dict["customIconBytes"] as? [Any] ?? []
         let activeIcons = dict["activeCustomIconBytes"] as? [Any] ?? []
         let assets = Assets(dict, prefix: "imageAsset")
@@ -249,7 +254,9 @@ final class CNTabRailStore: ObservableObject {
                 // Priority, as in CNTabBar: image asset > custom icon > symbol.
                 image: assets.image(i) ?? Self.image(icons, i),
                 activeImage: activeAssets.image(i) ?? Self.image(activeIcons, i),
-                badge: i < badges.count ? badges[i] : ""
+                badge: i < badges.count ? badges[i] : "",
+                weight: i < weights.count ? weights[i] : nil,
+                activeWeight: i < activeWeights.count ? activeWeights[i] : nil
             )
         }
     }
@@ -419,6 +426,7 @@ struct CNTabRailSwiftUI: View {
             let name = selected && !item.activeSymbol.isEmpty ? item.activeSymbol : item.symbol
             Image(systemName: name.isEmpty ? "circle" : name)
                 .symbolVariant(selected ? .fill : .none)
+                .cnSymbolWeight(selected ? item.activeWeight : item.weight)
         }
     }
 

@@ -858,7 +858,8 @@ final class CNToolbarManager: NSObject, NSToolbarDelegate, NSSearchFieldDelegate
         .map { ImageUtils.colorFromARGB($0.intValue) }
       image = ImageUtils.symbolImage(
         name: name, size: nil, color: color, mode: d["mode"] as? String,
-        palette: palette, accessibilityDescription: label)
+        palette: palette, weight: CNSymbolWeight.fontWeight(d["weight"]) ?? .regular,
+        accessibilityDescription: label)
     }
     image?.accessibilityDescription = label
     return image

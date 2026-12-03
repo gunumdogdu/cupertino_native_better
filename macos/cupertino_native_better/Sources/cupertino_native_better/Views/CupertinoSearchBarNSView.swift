@@ -34,6 +34,9 @@ class CupertinoSearchBarNSView: NSView, NSSearchFieldDelegate {
   private var labelFontWeight: Int?
   private var searchIconName: String
   private var clearIconName: String
+  /// `CNSymbol.weight` of the search and clear icons; nil for the default.
+  private var searchIconWeight: String?
+  private var clearIconWeight: String?
   /// The text Flutter last heard about, so each change is reported once.
   private var lastText = ""
   private var didAutofocus = false
@@ -89,6 +92,8 @@ class CupertinoSearchBarNSView: NSView, NSSearchFieldDelegate {
     self.clearButtonColor = clearButtonColor
     self.searchIconName = searchIconName
     self.clearIconName = clearIconName
+    self.searchIconWeight = (args as? [String: Any])?["searchIconWeight"] as? String
+    self.clearIconWeight = (args as? [String: Any])?["clearIconWeight"] as? String
 
     self.searchField = CNMacSearchField(frame: .zero)
     self.collapsedButton = NSButton(frame: .zero)
@@ -427,6 +432,8 @@ class CupertinoSearchBarNSView: NSView, NSSearchFieldDelegate {
     }
     if let v = dict["searchIconName"] as? String, !v.isEmpty { searchIconName = v }
     if let v = dict["clearIconName"] as? String, !v.isEmpty { clearIconName = v }
+    if dict.keys.contains("searchIconName") { searchIconWeight = dict["searchIconWeight"] as? String }
+    if dict.keys.contains("clearIconName") { clearIconWeight = dict["clearIconWeight"] as? String }
     if let v = dict["collapsedWidth"] as? NSNumber {
       collapsedWidth = CGFloat(truncating: v)
       needsLayout = true
@@ -504,7 +511,7 @@ class CupertinoSearchBarNSView: NSView, NSSearchFieldDelegate {
     if searchIconName != "magnifyingglass" || tint != nil {
       var image = searchIconName == "magnifyingglass"
         ? cell.searchButtonCell?.image
-        : Self.symbol(searchIconName, color: nil)
+        : Self.symbol(searchIconName, color: nil, weight: searchIconWeight)
       if let tint = tint {
         image = image?.withSymbolConfiguration(.init(paletteColors: [tint])) ?? image
       }
@@ -513,13 +520,13 @@ class CupertinoSearchBarNSView: NSView, NSSearchFieldDelegate {
     }
     cell.resetCancelButtonCell()
     if clearIconName != "xmark.circle.fill" {
-      var image = Self.symbol(clearIconName, color: nil)
+      var image = Self.symbol(clearIconName, color: nil, weight: clearIconWeight)
       if let color = clearButtonColor ?? placeholderColor, let symbol = image {
         image = Self.tinted(symbol, color)
       }
       cell.cancelButtonCell?.image = image
     } else if let color = clearButtonColor,
-              let image = cell.cancelButtonCell?.image ?? Self.symbol(clearIconName, color: nil) {
+              let image = cell.cancelButtonCell?.image ?? Self.symbol(clearIconName, color: nil, weight: clearIconWeight) {
       let tinted = Self.tinted(image, color)
       cell.cancelButtonCell?.image = tinted
       cell.cancelButtonCell?.alternateImage = tinted
@@ -528,7 +535,7 @@ class CupertinoSearchBarNSView: NSView, NSSearchFieldDelegate {
   }
 
   private func applyCollapsedButtonStyle() {
-    collapsedButton.image = Self.symbol(searchIconName, color: nil)
+    collapsedButton.image = Self.symbol(searchIconName, color: nil, weight: searchIconWeight)
     collapsedButton.contentTintColor = tint
     #if compiler(>=6.2)
     if #available(macOS 26.0, *) {
@@ -566,8 +573,11 @@ class CupertinoSearchBarNSView: NSView, NSSearchFieldDelegate {
     }
   }
 
-  private static func symbol(_ name: String, color: NSColor?) -> NSImage? {
+  private static func symbol(_ name: String, color: NSColor?, weight: String? = nil) -> NSImage? {
     guard var image = NSImage(systemSymbolName: name, accessibilityDescription: nil) else { return nil }
+    if let w = CNSymbolWeight.fontWeight(weight) {
+      image = image.withSymbolConfiguration(.init(pointSize: NSFont.systemFontSize, weight: w)) ?? image
+    }
     if let color = color {
       let config = NSImage.SymbolConfiguration(paletteColors: [color])
       image = image.withSymbolConfiguration(config) ?? image

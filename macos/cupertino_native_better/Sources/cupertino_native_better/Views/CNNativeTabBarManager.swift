@@ -170,12 +170,14 @@ final class CNNativeTabBarManager: NSObject {
       return MacSidebarRow(
         id: index, title: tab.title.isEmpty ? "Tab \(index + 1)" : tab.title,
         symbol: tab.symbol ?? "circle", activeSymbol: tab.activeSymbol,
-        image: nil, activeImage: nil, badge: badge)
+        image: nil, activeImage: nil, badge: badge,
+        weight: tab.weight, activeWeight: tab.activeWeight)
     }
     let sections = [MacSidebarSection(id: 0, title: nil, rows: rows)]
     if model.sections.map({ $0.rows.map(\.title) }) != sections.map({ $0.rows.map(\.title) })
       || model.sections.first?.rows.map(\.badge) != rows.map(\.badge)
       || model.sections.first?.rows.map(\.symbol) != rows.map(\.symbol)
+      || model.sections.first?.rows.map(\.weight) != rows.map(\.weight)
       || model.sections.first?.rows.map(\.id) != rows.map(\.id) {
       model.sections = sections
     }
@@ -222,6 +224,7 @@ struct MacListItem {
   let symbol: String?
   let image: NSImage?
   let chevron: Bool
+  var weight: String? = nil
 
   static func parse(_ data: [[String: Any]]) -> [MacListItem] {
     data.map { i in
@@ -231,7 +234,8 @@ struct MacListItem {
         trailing: i["trailingText"] as? String,
         symbol: i["leadingSfSymbol"] as? String,
         image: loadImage(i["leadingImage"] as? [String: Any]),
-        chevron: i["showChevron"] as? Bool ?? false)
+        chevron: i["showChevron"] as? Bool ?? false,
+        weight: i["leadingSfSymbolWeight"] as? String)
     }
   }
 
@@ -256,6 +260,8 @@ struct MacTabConfig {
     let isSearch: Bool
     var badge: Int?
     var items: [MacListItem]?
+    var weight: String? = nil
+    var activeWeight: String? = nil
   }
 
   let tabs: [Tab]
@@ -274,7 +280,9 @@ struct MacTabConfig {
         activeSymbol: d["activeSfSymbol"] as? String,
         isSearch: d["isSearch"] as? Bool ?? false,
         badge: d["badgeCount"] as? Int,
-        items: items.map { MacListItem.parse($0) })
+        items: items.map { MacListItem.parse($0) },
+        weight: d["sfSymbolWeight"] as? String,
+        activeWeight: d["activeSfSymbolWeight"] as? String)
     }
     selectedIndex = args["selectedIndex"] as? Int ?? 0
     tint = (args["tint"] as? Int).map { Color(ImageUtils.colorFromARGB($0)) }
@@ -474,6 +482,7 @@ struct MacListRow: View {
       } else if let symbol = item.symbol {
         Image(systemName: symbol)
           .font(.system(size: 14))
+          .cnSymbolWeight(item.weight)
           .foregroundColor(.secondary)
           .frame(width: photoSize, height: photoSize)
           .background(

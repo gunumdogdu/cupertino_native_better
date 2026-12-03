@@ -45,6 +45,8 @@ class CupertinoSearchBarPlatformView: NSObject, FlutterPlatformView {
         var keyboard = CNSearchKeyboard()
         var searchIconSize: CGFloat? = nil
         var clearIconSize: CGFloat? = nil
+        var searchIconWeight: String? = nil
+        var clearIconWeight: String? = nil
         var clearButtonLabel = "Clear"
         var rtl: Bool? = nil
         var labelFont: CNSearchBarFont? = nil
@@ -74,6 +76,8 @@ class CupertinoSearchBarPlatformView: NSObject, FlutterPlatformView {
             keyboard = CNSearchKeyboard(dict)
             if let v = dict["searchIconSize"] as? NSNumber, v.doubleValue > 0 { searchIconSize = CGFloat(v.doubleValue) }
             if let v = dict["clearIconSize"] as? NSNumber, v.doubleValue > 0 { clearIconSize = CGFloat(v.doubleValue) }
+            searchIconWeight = dict["searchIconWeight"] as? String
+            clearIconWeight = dict["clearIconWeight"] as? String
             if let v = dict["clearButtonLabel"] as? String, !v.isEmpty { clearButtonLabel = v }
             rtl = CNLayoutDirection.read(dict)
             labelFont = CNSearchBarFont(dict)
@@ -121,6 +125,8 @@ class CupertinoSearchBarPlatformView: NSObject, FlutterPlatformView {
             clearIconName: clearIconName,
             searchIconSize: searchIconSize,
             clearIconSize: clearIconSize,
+            searchIconWeight: CNSymbolWeight.fontWeight(searchIconWeight),
+            clearIconWeight: CNSymbolWeight.fontWeight(clearIconWeight),
             clearButtonLabel: clearButtonLabel,
             keyboard: keyboard,
             onSubmitted: { text in
@@ -415,6 +421,10 @@ struct CNSearchBarSwiftUI: View {
     let autofocus: Bool
     let searchIconName: String
     let clearIconName: String
+    /// `CNSymbol.weight` of the icons; nil keeps the defaults (medium for
+    /// the search icon, regular for the clear button).
+    let searchIconWeight: Font.Weight?
+    let clearIconWeight: Font.Weight?
     let clearButtonLabel: String
     let keyboard: CNSearchKeyboard
     /// The icons' sizes at the default text size; they follow Dynamic Type
@@ -462,6 +472,8 @@ struct CNSearchBarSwiftUI: View {
         clearIconName: String,
         searchIconSize: CGFloat?,
         clearIconSize: CGFloat?,
+        searchIconWeight: Font.Weight? = nil,
+        clearIconWeight: Font.Weight? = nil,
         clearButtonLabel: String,
         keyboard: CNSearchKeyboard,
         onSubmitted: @escaping (String) -> Void,
@@ -484,6 +496,8 @@ struct CNSearchBarSwiftUI: View {
         self.clearIconName = clearIconName
         self._searchIconSize = ScaledMetric(wrappedValue: searchIconSize ?? 16, relativeTo: .body)
         self._clearIconSize = ScaledMetric(wrappedValue: clearIconSize ?? 16, relativeTo: .body)
+        self.searchIconWeight = searchIconWeight
+        self.clearIconWeight = clearIconWeight
         self.clearButtonLabel = clearButtonLabel
         self.keyboard = keyboard
         self.onSubmitted = onSubmitted
@@ -508,7 +522,7 @@ struct CNSearchBarSwiftUI: View {
             HStack(spacing: 8) {
                 // Search icon
                 Image(systemName: searchIconName)
-                    .font(.system(size: searchIconSize, weight: .medium))
+                    .font(.system(size: searchIconSize, weight: searchIconWeight ?? .medium))
                     .foregroundColor(tint)
                     .matchedGeometryEffect(id: "searchIcon", in: animation)
 
@@ -545,7 +559,7 @@ struct CNSearchBarSwiftUI: View {
                             model.setText("", notify: true)
                         }) {
                             Image(systemName: clearIconName)
-                                .font(.system(size: clearIconSize))
+                                .font(.system(size: clearIconSize, weight: clearIconWeight ?? .regular))
                                 .foregroundColor(clearButtonColor ?? placeholderColor ?? .secondary)
                         }
                         // Without a label VoiceOver reads the symbol's name,

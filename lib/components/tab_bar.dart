@@ -1000,6 +1000,11 @@ class _CNTabBarState extends State<CNTabBar> {
             widget.searchItem!.activeIcon?.name ??
             widget.searchItem!.icon?.name ??
             'magnifyingglass',
+        'searchSymbolWeight': ?widget.searchItem!.icon?.weight?.name,
+        'searchActiveSymbolWeight':
+            ?(widget.searchItem!.activeIcon ?? widget.searchItem!.icon)
+                ?.weight
+                ?.name,
         'automaticallyActivatesSearch':
             widget.searchItem!.automaticallyActivatesSearch,
         if (capturedSearchStyle != null) 'searchStyle': capturedSearchStyle,
@@ -1234,6 +1239,14 @@ class _CNTabBarState extends State<CNTabBar> {
   /// The accessibility names and action items, sent with the items; empty
   /// when no item has either, so bars without them send nothing new.
   static Map<String, Object?> _itemOptions(List<CNTabBarItem> items) => {
+    if (items.any(
+      (e) => e.icon?.weight != null || e.activeIcon?.weight != null,
+    )) ...{
+      'sfSymbolWeights': [for (final e in items) e.icon?.weight?.name],
+      'activeSfSymbolWeights': [
+        for (final e in items) (e.activeIcon ?? e.icon)?.weight?.name,
+      ],
+    },
     if (items.any((e) => (e.semanticLabel ?? '').isNotEmpty))
       'semanticLabels': [for (final e in items) e.semanticLabel ?? ''],
     if (items.any((e) => e.onPressed != null))

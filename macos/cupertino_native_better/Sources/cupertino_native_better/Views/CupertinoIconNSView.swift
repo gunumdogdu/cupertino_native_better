@@ -17,6 +17,8 @@ class CupertinoIconNSView: NSView {
   private var palette: [NSColor] = []
   private var renderingMode: String?
   private var gradientEnabled: Bool = false
+  /// `CNSymbol.weight`; nil draws the default weight.
+  private var weight: String?
   /// The running symbol effect (`CNIcon.effect`), as `CNSymbolEffect.toMap()`.
   private var symbolEffect: [String: Any]?
   /// How a change of SF Symbol animates (`CNIcon.replaceTransition`); nil
@@ -49,6 +51,7 @@ class CupertinoIconNSView: NSView {
         if let arr = style["iconPaletteColors"] as? [NSNumber] { self.palette = arr.map { Self.colorFromARGB($0.intValue) } }
         if let mode = style["iconRenderingMode"] as? String { self.renderingMode = mode }
         if let g = style["iconGradientEnabled"] as? NSNumber { self.gradientEnabled = g.boolValue }
+        if let w = style["iconWeight"] as? String { self.weight = w.isEmpty ? nil : w }
       }
       if let effect = dict["symbolEffect"] as? [String: Any] { self.symbolEffect = effect }
       if let t = dict["replaceTransition"] as? String { self.replaceTransition = t }
@@ -103,6 +106,7 @@ class CupertinoIconNSView: NSView {
           if let arr = args["iconPaletteColors"] as? [NSNumber] { self.palette = arr.map { Self.colorFromARGB($0.intValue) } }
           if let mode = args["iconRenderingMode"] as? String { self.renderingMode = mode }
           if let g = args["iconGradientEnabled"] as? NSNumber { self.gradientEnabled = g.boolValue }
+          if let w = args["iconWeight"] as? String { self.weight = w.isEmpty ? nil : w }
           // The source comes along so a style change keeps the icon.
           if !self.readImageSource(args), let n = args["name"] as? String {
             self.name = n
@@ -213,7 +217,7 @@ class CupertinoIconNSView: NSView {
 
     if let s = size {
       if #available(macOS 12.0, *) {
-        let cfg = NSImage.SymbolConfiguration(pointSize: s, weight: .regular)
+        let cfg = NSImage.SymbolConfiguration(pointSize: s, weight: CNSymbolWeight.fontWeight(weight) ?? .regular)
         image = image.withSymbolConfiguration(cfg) ?? image
       }
     }
@@ -261,7 +265,7 @@ class CupertinoIconNSView: NSView {
     var image = base
     var tint: NSColor? = color ?? .black
     if let s = size, #available(macOS 12.0, *) {
-      image = image.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: s, weight: .regular)) ?? image
+      image = image.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: s, weight: CNSymbolWeight.fontWeight(weight) ?? .regular)) ?? image
     }
     switch renderingMode {
     case "hierarchical":

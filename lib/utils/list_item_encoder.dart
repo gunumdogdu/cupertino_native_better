@@ -10,6 +10,7 @@ Map<String, Object?> encodeListItem(CNListItem item) {
     if (item.subtitle != null) 'subtitle': item.subtitle,
     if (item.trailingText != null) 'trailingText': item.trailingText,
     if (item.leadingSymbol != null) 'leadingSfSymbol': item.leadingSymbol!.name,
+    'leadingSfSymbolWeight': ?item.leadingSymbol?.weight?.name,
     if (image != null)
       'leadingImage': {
         'path': image.assetPath,

@@ -157,6 +157,11 @@ class CNTabBarNative {
             'sfSymbol': t.sfSymbol?.name,
             if (t.activeSfSymbol != null)
               'activeSfSymbol': t.activeSfSymbol!.name,
+            if (t.sfSymbol?.weight != null)
+              'sfSymbolWeight': t.sfSymbol!.weight!.name,
+            if ((t.activeSfSymbol ?? t.sfSymbol)?.weight != null)
+              'activeSfSymbolWeight':
+                  (t.activeSfSymbol ?? t.sfSymbol)!.weight!.name,
             'isSearch': t.isSearchTab,
             if (t.isProminent) 'isProminent': true,
             'badgeCount': t.badgeCount,
@@ -341,12 +346,15 @@ class CNTabBarNative {
     'title': i.title,
     if (i.subtitle != null) 'subtitle': i.subtitle,
     if (i.leadingSymbol != null) 'leadingSfSymbol': i.leadingSymbol!.name,
+    if (i.leadingSymbol?.weight != null)
+      'leadingSfSymbolWeight': i.leadingSymbol!.weight!.name,
     'showChevron': i.showChevron,
   };
 
   static Map<String, dynamic> _accessoryMap(CNTabAccessory a) => {
     'text': a.text,
     if (a.sfSymbol != null) 'sfSymbol': a.sfSymbol!.name,
+    if (a.sfSymbol?.weight != null) 'sfSymbolWeight': a.sfSymbol!.weight!.name,
   };
 
   static Future<dynamic> _handle(MethodCall call) async {

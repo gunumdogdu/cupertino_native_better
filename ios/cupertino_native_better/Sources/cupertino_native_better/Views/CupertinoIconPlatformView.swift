@@ -19,6 +19,8 @@ class CupertinoIconPlatformView: NSObject, FlutterPlatformView {
   private var palette: [UIColor] = []
   private var renderingMode: String?
   private var gradientEnabled: Bool = false
+  /// `CNSymbol.weight`; nil draws the default weight.
+  private var weight: String?
   /// The running symbol effect (`CNIcon.effect`), as `CNSymbolEffect.toMap()`.
   private var symbolEffect: [String: Any]?
   /// How a change of SF Symbol animates (`CNIcon.replaceTransition`); nil
@@ -50,6 +52,7 @@ class CupertinoIconPlatformView: NSObject, FlutterPlatformView {
         if let arr = style["iconPaletteColors"] as? [NSNumber] { self.palette = arr.map { Self.colorFromARGB($0.intValue) } }
         if let mode = style["iconRenderingMode"] as? String { self.renderingMode = mode }
         if let g = style["iconGradientEnabled"] as? NSNumber { self.gradientEnabled = g.boolValue }
+        if let w = style["iconWeight"] as? String { self.weight = w.isEmpty ? nil : w }
       }
       if let effect = dict["symbolEffect"] as? [String: Any] { self.symbolEffect = effect }
       if let t = dict["replaceTransition"] as? String { self.replaceTransition = t }
@@ -112,6 +115,7 @@ class CupertinoIconPlatformView: NSObject, FlutterPlatformView {
           if let arr = args["iconPaletteColors"] as? [NSNumber] { self.palette = arr.map { Self.colorFromARGB($0.intValue) } }
           if let mode = args["iconRenderingMode"] as? String { self.renderingMode = mode }
           if let g = args["iconGradientEnabled"] as? NSNumber { self.gradientEnabled = g.boolValue }
+          if let w = args["iconWeight"] as? String { self.weight = w.isEmpty ? nil : w }
           // Handle imageAsset properties
           if let assetPath = args["assetPath"] as? String, !assetPath.isEmpty {
             self.assetPath = assetPath
@@ -192,6 +196,7 @@ class CupertinoIconPlatformView: NSObject, FlutterPlatformView {
       let cfg = UIImage.SymbolConfiguration(pointSize: s)
       if let newImg = image.applyingSymbolConfiguration(cfg) { image = newImg }
     }
+    image = CNSymbolWeight.apply(weight, to: image) ?? image
 
     if let mode = renderingMode {
       switch mode {

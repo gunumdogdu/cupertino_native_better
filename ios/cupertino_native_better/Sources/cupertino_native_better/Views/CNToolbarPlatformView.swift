@@ -382,7 +382,7 @@ final class CNToolbarPlatformView: NSObject, FlutterPlatformView, UIToolbarDeleg
       image = UIImage(data: bytes, scale: scale)?.withRenderingMode(.alwaysTemplate)
       if let color { image = image?.withTintColor(color, renderingMode: .alwaysOriginal) }
     } else if let name = d["symbol"] as? String, !name.isEmpty {
-      image = UIImage(systemName: name)
+      image = CNSymbolWeight.apply(d["weight"], to: UIImage(systemName: name))
       let palette = ((d["palette"] as? [Any]) ?? []).compactMap { $0 as? NSNumber }
         .map { ImageUtils.colorFromARGB($0.intValue) }
       switch d["mode"] as? String {

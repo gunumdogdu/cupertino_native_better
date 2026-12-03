@@ -895,6 +895,8 @@ class _CNSearchBarState extends State<CNSearchBar>
     if (widget.searchIcon?.size != null)
       'searchIconSize': widget.searchIcon!.size,
     if (widget.clearIcon?.size != null) 'clearIconSize': widget.clearIcon!.size,
+    'searchIconWeight': ?widget.searchIcon?.weight?.name,
+    'clearIconWeight': ?widget.clearIcon?.weight?.name,
     'clearButtonLabel': _clearButtonLabel(context),
     ..._keyboardParams,
     // The view is created again after a modal (autoHideOnModal) or a move

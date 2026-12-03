@@ -20,6 +20,9 @@ struct CNTabItemContent {
   var imageAssetFormats: [String] = []
   var activeImageAssetFormats: [String] = []
   var sizes: [CGFloat?] = []
+  /// `CNSymbol.weight` per item and per selected item, or nil for the default.
+  var weights: [String?] = []
+  var activeWeights: [String?] = []
   /// `CNTabBarItem.semanticLabel` per item ("" for none).
   var semanticLabels: [String] = []
   var iconScale: CGFloat = UIScreen.main.scale
@@ -44,6 +47,8 @@ struct CNTabItemContent {
       return CGFloat(n.doubleValue)
     }
     semanticLabels = (dict["semanticLabels"] as? [Any] ?? []).map { ($0 as? String) ?? "" }
+    weights = (dict["sfSymbolWeights"] as? [Any] ?? []).map { $0 as? String }
+    activeWeights = (dict["activeSfSymbolWeights"] as? [Any] ?? []).map { $0 as? String }
     if let scale = dict["iconScale"] as? NSNumber { iconScale = CGFloat(truncating: scale) }
   }
 
@@ -71,16 +76,18 @@ struct CNTabItemContent {
     let box = size.map { CGSize(width: $0, height: $0) }
     let image = pickImage(
       at: i, data: imageAssetData, formats: imageAssetFormats, paths: imageAssetPaths,
-      custom: customIconBytes, symbols: symbols, size: size, box: box)
+      custom: customIconBytes, symbols: symbols, size: size, box: box,
+      weight: i < weights.count ? weights[i] : nil)
     let selected = pickImage(
       at: i, data: activeImageAssetData, formats: activeImageAssetFormats, paths: activeImageAssetPaths,
-      custom: activeCustomIconBytes, symbols: activeSymbols, size: size, box: box)
+      custom: activeCustomIconBytes, symbols: activeSymbols, size: size, box: box,
+      weight: i < activeWeights.count ? activeWeights[i] : nil)
     return (image, selected ?? image)
   }
 
   private func pickImage(
     at i: Int, data: [Data?], formats: [String], paths: [String], custom: [Data?],
-    symbols: [String], size: CGFloat?, box: CGSize?
+    symbols: [String], size: CGFloat?, box: CGSize?, weight: String?
   ) -> UIImage? {
     if i < data.count, let bytes = data[i] {
       let format = i < formats.count && !formats[i].isEmpty ? formats[i] : nil
@@ -94,9 +101,9 @@ struct CNTabItemContent {
     }
     if i < symbols.count, !symbols[i].isEmpty {
       if let size {
-        return UIImage(systemName: symbols[i], withConfiguration: UIImage.SymbolConfiguration(pointSize: size))
+        return CNSymbolWeight.apply(weight, to: UIImage(systemName: symbols[i], withConfiguration: UIImage.SymbolConfiguration(pointSize: size)))
       }
-      return UIImage(systemName: symbols[i])
+      return CNSymbolWeight.apply(weight, to: UIImage(systemName: symbols[i]))
     }
     return nil
   }

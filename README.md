@@ -1542,6 +1542,24 @@ CNButton(
 )
 ```
 
+#### Symbol weight
+
+`CNSymbol.weight` draws the symbol's strokes at a font weight (2.18), from
+`ultraLight` to `black`. Match the text beside it, or the system's own
+symbols: the back button's chevron is semibold.
+
+```dart
+CNButton.icon(
+  icon: CNSymbol('chevron.backward', size: 17, weight: CNSymbolWeight.semibold),
+  onPressed: () => Navigator.pop(context),
+)
+```
+
+Every component that takes a `CNSymbol` draws it at that weight, on iOS and
+macOS: buttons, glass button groups, icons, menu and popup items, segmented
+controls, tab bars, `CNTabBarNative`, sidebars, toolbars, search bars,
+sheets and popovers. Without a weight a symbol is drawn as before.
+
 ### Button Styles
 
 ```dart

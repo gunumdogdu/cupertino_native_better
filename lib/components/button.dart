@@ -382,6 +382,7 @@ class _CNButtonState extends State<CNButton>
   String? _lastTitle;
   String? _lastIconName;
   double? _lastIconSize;
+  CNSymbolWeight? _lastIconWeight;
   int? _lastIconColor;
   double? _intrinsicWidth;
   double? _intrinsicHeight;
@@ -710,6 +711,8 @@ class _CNButtonState extends State<CNButton>
             .map((c) => resolveColorToArgb(c, context))
             .toList(),
       if (iconGradient != null) 'buttonIconGradientEnabled': iconGradient,
+      if (iconName.isNotEmpty && widget.icon?.weight != null)
+        'buttonIconWeight': widget.icon!.weight!.name,
       'round': true, // Always round
       'buttonStyle': widget.config.style.name,
       'enabled': (widget.enabled && widget.onPressed != null),
@@ -967,6 +970,7 @@ class _CNButtonState extends State<CNButton>
     _lastTitle = widget.label;
     _lastIconName = widget.icon?.name;
     _lastIconSize = widget.icon?.size;
+    _lastIconWeight = widget.icon?.weight;
     _lastIconColor = resolveColorToArgb(widget.icon?.color, context);
     _lastStyle = widget.config.style;
     _lastImagePlacement = widget.config.imagePlacement;
@@ -1369,10 +1373,16 @@ class _CNButtonState extends State<CNButton>
           hasChanges = true;
           _lastIconColor = iconColor;
         }
+        if (_lastIconWeight != widget.icon?.weight) {
+          hasChanges = true;
+          _lastIconWeight = widget.icon?.weight;
+        }
 
         // If any property changed OR icon type changed, include the icon source
         if ((hasChanges || iconTypeChanged) && iconName != null) {
           updates['buttonIconName'] = iconName;
+          // An empty name goes back to the system's weight.
+          updates['buttonIconWeight'] = widget.icon?.weight?.name ?? '';
           if (iconSize != null) {
             updates['buttonIconSize'] = iconSize;
           }

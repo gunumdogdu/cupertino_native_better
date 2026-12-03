@@ -82,6 +82,8 @@ class CupertinoTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelega
   /// The indices of the items that run an action instead of being selected
   /// (`CNTabBarItem.onPressed`, #131).
   private var currentActions: Set<Int> = []
+  private var currentSymbolWeights: [String?] = []
+  private var currentActiveSymbolWeights: [String?] = []
   /// The selected item, so a tap on an item with a menu can put it back.
   private var currentIndex: Int = 0
 
@@ -218,9 +220,9 @@ class CupertinoTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelega
           // Apply size configuration if specified
           if i < sizes.count, let sizeNum = sizes[i], sizeNum.doubleValue > 0 {
             let config = UIImage.SymbolConfiguration(pointSize: CGFloat(sizeNum.doubleValue))
-            image = UIImage(systemName: symbols[i], withConfiguration: config)
+            image = CNSymbolWeight.apply(symbolWeight(i), to: UIImage(systemName: symbols[i], withConfiguration: config))
           } else {
-            image = UIImage(systemName: symbols[i])
+            image = CNSymbolWeight.apply(symbolWeight(i), to: UIImage(systemName: symbols[i]))
           }
         }
 
@@ -235,9 +237,9 @@ class CupertinoTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelega
           // Apply size configuration if specified
           if i < sizes.count, let sizeNum = sizes[i], sizeNum.doubleValue > 0 {
             let config = UIImage.SymbolConfiguration(pointSize: CGFloat(sizeNum.doubleValue))
-            selectedImage = UIImage(systemName: activeSymbols[i], withConfiguration: config)
+            selectedImage = CNSymbolWeight.apply(activeSymbolWeight(i), to: UIImage(systemName: activeSymbols[i], withConfiguration: config))
           } else {
-            selectedImage = UIImage(systemName: activeSymbols[i])
+            selectedImage = CNSymbolWeight.apply(activeSymbolWeight(i), to: UIImage(systemName: activeSymbols[i]))
           }
         } else {
           selectedImage = image // Fallback to same image
@@ -587,9 +589,9 @@ channel.setMethodCallHandler { [weak self] call, result in
                 // Apply size configuration if specified
                 if i < sizes.count, let sizeNum = sizes[i], sizeNum.doubleValue > 0 {
                   let config = UIImage.SymbolConfiguration(pointSize: CGFloat(sizeNum.doubleValue))
-                  image = UIImage(systemName: symbols[i], withConfiguration: config)
+                  image = CNSymbolWeight.apply(symbolWeight(i), to: UIImage(systemName: symbols[i], withConfiguration: config))
                 } else {
-                  image = UIImage(systemName: symbols[i])
+                  image = CNSymbolWeight.apply(symbolWeight(i), to: UIImage(systemName: symbols[i]))
                 }
               }
 
@@ -604,9 +606,9 @@ channel.setMethodCallHandler { [weak self] call, result in
                 // Apply size configuration if specified
                 if i < sizes.count, let sizeNum = sizes[i], sizeNum.doubleValue > 0 {
                   let config = UIImage.SymbolConfiguration(pointSize: CGFloat(sizeNum.doubleValue))
-                  selectedImage = UIImage(systemName: activeSymbols[i], withConfiguration: config)
+                  selectedImage = CNSymbolWeight.apply(activeSymbolWeight(i), to: UIImage(systemName: activeSymbols[i], withConfiguration: config))
                 } else {
-                  selectedImage = UIImage(systemName: activeSymbols[i])
+                  selectedImage = CNSymbolWeight.apply(activeSymbolWeight(i), to: UIImage(systemName: activeSymbols[i]))
                 }
               } else {
                 selectedImage = image // Fallback to same image
@@ -700,9 +702,9 @@ channel.setMethodCallHandler { [weak self] call, result in
                 // Apply size configuration if stored
                 if i < iconSizes.count && iconSizes[i] > 0 {
                   let config = UIImage.SymbolConfiguration(pointSize: iconSizes[i])
-                  image = UIImage(systemName: symbols[i], withConfiguration: config)
+                  image = CNSymbolWeight.apply(symbolWeight(i), to: UIImage(systemName: symbols[i], withConfiguration: config))
                 } else {
-                  image = UIImage(systemName: symbols[i])
+                  image = CNSymbolWeight.apply(symbolWeight(i), to: UIImage(systemName: symbols[i]))
                 }
               }
 
@@ -717,9 +719,9 @@ channel.setMethodCallHandler { [weak self] call, result in
                 // Apply size configuration if stored
                 if i < iconSizes.count && iconSizes[i] > 0 {
                   let config = UIImage.SymbolConfiguration(pointSize: iconSizes[i])
-                  selectedImage = UIImage(systemName: activeSymbols[i], withConfiguration: config)
+                  selectedImage = CNSymbolWeight.apply(activeSymbolWeight(i), to: UIImage(systemName: activeSymbols[i], withConfiguration: config))
                 } else {
-                  selectedImage = UIImage(systemName: activeSymbols[i])
+                  selectedImage = CNSymbolWeight.apply(activeSymbolWeight(i), to: UIImage(systemName: activeSymbols[i]))
                 }
               } else {
                 selectedImage = image // Fallback to same image
@@ -1244,6 +1246,18 @@ channel.setMethodCallHandler { [weak self] call, result in
   private func readItemOptions(_ dict: [String: Any]) {
     currentSemanticLabels = (dict["semanticLabels"] as? [Any] ?? []).map { ($0 as? String) ?? "" }
     currentActions = Set((dict["actions"] as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.intValue })
+    currentSymbolWeights = (dict["sfSymbolWeights"] as? [Any] ?? []).map { $0 as? String }
+    currentActiveSymbolWeights = (dict["activeSfSymbolWeights"] as? [Any] ?? []).map { $0 as? String }
+  }
+
+  /// `CNSymbol.weight` of item [i]'s symbol, or nil for the default.
+  private func symbolWeight(_ i: Int) -> String? {
+    i < currentSymbolWeights.count ? currentSymbolWeights[i] : nil
+  }
+
+  /// `CNSymbol.weight` of item [i]'s selected symbol, or nil for the default.
+  private func activeSymbolWeight(_ i: Int) -> String? {
+    i < currentActiveSymbolWeights.count ? currentActiveSymbolWeights[i] : nil
   }
 
   private static func parseMenus(_ value: Any?) -> [[String: Any]?] {

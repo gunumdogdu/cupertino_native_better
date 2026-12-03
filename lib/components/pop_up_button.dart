@@ -335,7 +335,7 @@ class _CNPopUpButtonState<T> extends State<CNPopUpButton<T>>
     String symbol(CNSymbol? s) => s == null
         ? ''
         : '${s.name}/${s.size}/${resolveColorToArgb(s.color, context)}/'
-              '${s.mode?.name}/'
+              '${s.mode?.name}/${s.weight?.name}/'
               '${s.paletteColors?.map((c) => resolveColorToArgb(c, context)).join(',')}';
     String asset(CNImageAsset? a) => a == null
         ? ''

@@ -27,6 +27,9 @@ struct GlassButtonSwiftUI: View {
   /// at the group level (uniform pill outline) while each button keeps its
   /// own `Button(action:)` for per-button hit-testing.
   var applyOwnGlass: Bool = true
+  /// `CNSymbol.weight` of an SF Symbol named by `iconName`; nil draws the
+  /// default. (An `iconImage` carries its own weight.)
+  var iconWeight: Font.Weight? = nil
 
   /// Computes the effective icon color. An explicit per-icon color wins over
   /// the control tint; when neither is provided the system/glass default
@@ -52,7 +55,7 @@ struct GlassButtonSwiftUI: View {
             .foregroundColor(effectiveIconColor)
         } else if let iconName = iconName {
           Image(systemName: iconName)
-            .font(.system(size: iconSize))
+            .font(.system(size: iconSize, weight: iconWeight ?? .regular))
             .foregroundColor(effectiveIconColor)
         }
 

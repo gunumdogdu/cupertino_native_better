@@ -287,12 +287,15 @@ class CNNativeSheet {
     'title': p.title,
     if (p.sfSymbol != null) 'sfSymbol': p.sfSymbol!.name,
     if (p.activeSfSymbol != null) 'activeSfSymbol': p.activeSfSymbol!.name,
+    'sfSymbolWeight': ?p.sfSymbol?.weight?.name,
+    'activeSfSymbolWeight': ?(p.activeSfSymbol ?? p.sfSymbol)?.weight?.name,
     if (p.badgeCount != null) 'badgeCount': p.badgeCount,
     'buttons': [
       for (final b in p.buttons)
         {
           'id': b.id,
           if (b.sfSymbol != null) 'sfSymbol': b.sfSymbol!.name,
+          'sfSymbolWeight': ?b.sfSymbol?.weight?.name,
           if (b.label != null) 'label': b.label,
         },
     ],

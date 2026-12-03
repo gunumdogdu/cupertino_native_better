@@ -227,6 +227,9 @@ enum PopupMenuBuilder {
       let s = CGFloat(truncating: sizeNum)
       if s > 0, let img = image { image = img.applyingSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: s)) }
     }
+    if i < level.weights.count {
+      image = CNSymbolWeight.apply(level.weights[i], to: image)
+    }
     // Rendering mode: prefer explicit per-item mode when provided; else fallback to color
     if i < level.modes.count, let mode = level.modes[i] {
       switch mode {
@@ -296,6 +299,9 @@ struct PopupMenuLevel {
   var checkedImages: [Bool] = []
   var isDestructive: [Bool] = []
   var sizes: [Any] = []
+  /// `CNSymbol.weight` per item (`"semibold"`), or null; absent when no item
+  /// sets one.
+  var weights: [Any] = []
   var colors: [Any] = []
   var modes: [String?] = []
   var palettes: [[NSNumber]] = []
@@ -328,6 +334,7 @@ struct PopupMenuLevel {
     checkedImages = ((dict["checkedImage"] as? [NSNumber]) ?? []).map { $0.boolValue }
     isDestructive = ((dict["isDestructive"] as? [NSNumber]) ?? []).map { $0.boolValue }
     sizes = (dict["sfSymbolSizes"] as? [Any]) ?? []
+    weights = (dict["sfSymbolWeights"] as? [Any]) ?? []
     colors = (dict["sfSymbolColors"] as? [Any]) ?? []
     modes = (dict["sfSymbolRenderingModes"] as? [String?]) ?? []
     palettes = (dict["sfSymbolPaletteColors"] as? [[NSNumber]]) ?? []

@@ -205,6 +205,10 @@ enum ImageUtils {
     }
     if let size = size, size > 0 {
       image = image.withSymbolConfiguration(.init(pointSize: size, weight: weight)) ?? image
+    } else if weight != .regular {
+      // A symbol without a configuration is drawn at the system font size;
+      // a weight needs a size to go with it.
+      image = image.withSymbolConfiguration(.init(pointSize: NSFont.systemFontSize, weight: weight)) ?? image
     }
     switch mode {
     case "hierarchical":

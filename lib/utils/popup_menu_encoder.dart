@@ -123,6 +123,8 @@ Map<String, Object?> encodePopupMenuEntries(
   final modes = <String?>[];
   final palettes = <List<int?>?>[];
   final gradients = <bool?>[];
+  final weights = <String?>[];
+  var usesWeights = false;
   final subtitles = <String>[];
   final isSubmenu = <bool>[];
   final submenus = <Map<String, Object?>?>[];
@@ -157,6 +159,7 @@ Map<String, Object?> encodePopupMenuEntries(
       modes.add(null);
       palettes.add(null);
       gradients.add(null);
+      weights.add(null);
       subtitles.add('');
       isSubmenu.add(false);
       submenus.add(null);
@@ -201,6 +204,9 @@ Map<String, Object?> encodePopupMenuEntries(
     modes.add(asset?.mode?.name ?? icon?.mode?.name);
     palettes.add(icon?.paletteColors?.map(resolveColor).toList());
     gradients.add(asset?.gradient ?? icon?.gradient);
+    final weight = asset == null ? icon?.weight?.name : null;
+    if (weight != null) usesWeights = true;
+    weights.add(weight);
 
     final subtitle = visual.subtitle;
     if (subtitle != null && subtitle.isNotEmpty) usesSubtitles = true;
@@ -257,6 +263,7 @@ Map<String, Object?> encodePopupMenuEntries(
     'sfSymbolRenderingModes': modes,
     'sfSymbolPaletteColors': palettes,
     'sfSymbolGradientEnabled': gradients,
+    if (usesWeights) 'sfSymbolWeights': weights,
     if (usesSubtitles || usesSubmenus) 'subtitles': subtitles,
     if (usesSubmenus) ...{'isSubmenu': isSubmenu, 'submenus': submenus},
     if (usesKeepsPresented) 'keepsMenuPresented': keepsPresented,

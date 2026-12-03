@@ -369,6 +369,7 @@ struct CNPopoverConfig {
         var checkedSymbol: String? = nil
         var checkedSymbolSize: CGFloat? = nil
         var checkedSymbolColor: Color? = nil
+        var checkedSymbolWeight: String? = nil
         let enabled: Bool
         /// Shows information only: not a button, never closes the popover
         /// (#129).
@@ -381,6 +382,7 @@ struct CNPopoverConfig {
         let symbol: String?
         var value: Bool
         let enabled: Bool
+        var weight: String? = nil
     }
     struct Action {
         let id: String?
@@ -422,6 +424,7 @@ struct CNPopoverConfig {
                     checkedSymbol: raw["checkedSymbol"] as? String,
                     checkedSymbolSize: (raw["checkedSymbolSize"] as? NSNumber).map { CGFloat(truncating: $0) },
                     checkedSymbolColor: (raw["checkedSymbolColor"] as? NSNumber).map { Color(uiColor: ImageUtils.colorFromARGB($0.intValue)) },
+                    checkedSymbolWeight: raw["checkedSymbolWeight"] as? String,
                     enabled: raw["enabled"] as? Bool ?? true,
                     readOnly: raw["readOnly"] as? Bool ?? false)
             }
@@ -431,7 +434,8 @@ struct CNPopoverConfig {
                        subtitle: t["subtitle"] as? String,
                        symbol: t["sfSymbol"] as? String,
                        value: t["value"] as? Bool ?? false,
-                       enabled: t["enabled"] as? Bool ?? true)
+                       enabled: t["enabled"] as? Bool ?? true,
+                       weight: t["sfSymbolWeight"] as? String)
             }
             actions = (dict["actions"] as? [[String: Any]] ?? []).map { a in
                 Action(id: a["id"] as? String,
@@ -778,7 +782,9 @@ struct CNPopoverBody: View {
             }
             if row.checked {
                 Image(systemName: row.checkedSymbol ?? "checkmark")
-                    .font(row.checkedSymbolSize.map { .system(size: $0, weight: .semibold) } ?? .body.weight(.semibold))
+                    .font(row.checkedSymbolSize.map {
+                        .system(size: $0, weight: CNSymbolWeight.fontWeight(row.checkedSymbolWeight) ?? .semibold)
+                    } ?? .body.weight(CNSymbolWeight.fontWeight(row.checkedSymbolWeight) ?? .semibold))
                     .foregroundStyle(row.checkedSymbolColor ?? tint ?? .accentColor)
                     .accessibilityHidden(true)
             }
@@ -807,6 +813,7 @@ struct CNPopoverBody: View {
         } else if let symbol = item.symbol {
             Image(systemName: symbol)
                 .font(.body)
+                .cnSymbolWeight(item.weight)
                 .accessibilityHidden(true)
         }
     }
@@ -823,6 +830,7 @@ struct CNPopoverBody: View {
                         if let symbol = item.symbol {
                             Image(systemName: symbol)
                                 .font(.body)
+                                .cnSymbolWeight(item.weight)
                                 .frame(width: iconSide)
                                 .accessibilityHidden(true)
                         }

@@ -124,6 +124,7 @@ struct MacSheetConfig {
     let id: String
     let symbol: String?
     let label: String?
+    var weight: String? = nil
   }
   struct Page {
     let title: String
@@ -132,6 +133,9 @@ struct MacSheetConfig {
     var badge: Int?
     let buttons: [Button]
     var items: [MacListItem]
+    /// `CNSymbol.weight` of the page's symbol and of its selected symbol.
+    var weight: String? = nil
+    var activeWeight: String? = nil
   }
 
   let pages: [Page]
@@ -148,9 +152,13 @@ struct MacSheetConfig {
         activeSymbol: p["activeSfSymbol"] as? String,
         badge: p["badgeCount"] as? Int,
         buttons: (p["buttons"] as? [[String: Any]] ?? []).map { b in
-          Button(id: b["id"] as? String ?? "", symbol: b["sfSymbol"] as? String, label: b["label"] as? String)
+          Button(
+            id: b["id"] as? String ?? "", symbol: b["sfSymbol"] as? String, label: b["label"] as? String,
+            weight: b["sfSymbolWeight"] as? String)
         },
-        items: MacListItem.parse(p["items"] as? [[String: Any]] ?? []))
+        items: MacListItem.parse(p["items"] as? [[String: Any]] ?? []),
+        weight: p["sfSymbolWeight"] as? String,
+        activeWeight: p["activeSfSymbolWeight"] as? String)
     }
     dismissible = args["dismissible"] as? Bool ?? true
     tint = (args["tint"] as? Int).map { Color(ImageUtils.colorFromARGB($0)) }
@@ -231,7 +239,8 @@ struct MacSheetInspector: View {
         MacPageSegments.Segment(
           title: page.title,
           symbol: i == store.selection ? (page.activeSymbol ?? page.symbol) : page.symbol,
-          badge: (page.badge ?? 0) > 0 ? page.badge : nil)
+          badge: (page.badge ?? 0) > 0 ? page.badge : nil,
+          weight: i == store.selection ? page.activeWeight : page.weight)
       },
       selection: pageSelection)
     .frame(maxWidth: .infinity)
@@ -251,6 +260,7 @@ struct MacSheetInspector: View {
         } label: {
           if let symbol = button.symbol {
             Image(systemName: symbol)
+              .cnSymbolWeight(button.weight)
           } else {
             Text(button.label ?? "")
           }
@@ -301,6 +311,7 @@ struct MacPageSegments: NSViewRepresentable {
     let title: String
     let symbol: String?
     let badge: Int?
+    var weight: String? = nil
   }
 
   let segments: [Segment]
@@ -347,8 +358,11 @@ struct MacPageSegments: NSViewRepresentable {
   /// the title).
   static func image(symbol: String, segment: Segment) -> NSImage? {
     let description = segment.badge.map { "\(segment.title), \($0)" } ?? segment.title
-    guard let glyph = NSImage(systemSymbolName: symbol, accessibilityDescription: description) else {
+    guard var glyph = NSImage(systemSymbolName: symbol, accessibilityDescription: description) else {
       return nil
+    }
+    if let w = CNSymbolWeight.fontWeight(segment.weight) {
+      glyph = glyph.withSymbolConfiguration(.init(pointSize: NSFont.systemFontSize, weight: w)) ?? glyph
     }
     guard let badge = segment.badge else { return glyph }
     let text = NSAttributedString(

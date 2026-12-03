@@ -18,6 +18,39 @@ enum CNSymbolRenderingMode {
   multicolor,
 }
 
+/// The weight of an SF Symbol's strokes, as in `UIImage.SymbolWeight`.
+///
+/// A symbol drawn next to text matches it when it has the text's weight: the
+/// system back button's chevron is [semibold], for example.
+enum CNSymbolWeight {
+  /// The thinnest strokes.
+  ultraLight,
+
+  /// Thin strokes.
+  thin,
+
+  /// Light strokes.
+  light,
+
+  /// The default weight.
+  regular,
+
+  /// Medium strokes.
+  medium,
+
+  /// Semibold strokes, as on the system back button.
+  semibold,
+
+  /// Bold strokes.
+  bold,
+
+  /// Heavy strokes.
+  heavy,
+
+  /// The thickest strokes.
+  black,
+}
+
 /// Describes an SF Symbol to render natively.
 class CNSymbol {
   /// The SF Symbol name, e.g. `chevron.down`.
@@ -34,6 +67,10 @@ class CNSymbol {
   /// Whether to enable the built-in gradient when available.
   final bool? gradient; // prefer built-in gradient when available
 
+  /// The weight of the symbol's strokes; `null` draws the system's default
+  /// for the place it's in (regular in most of them).
+  final CNSymbolWeight? weight;
+
   /// Creates a symbol description for native rendering.
   const CNSymbol(
     this.name, {
@@ -42,6 +79,7 @@ class CNSymbol {
     this.paletteColors,
     this.mode,
     this.gradient,
+    this.weight,
   });
 }
 

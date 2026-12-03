@@ -355,6 +355,10 @@ class _CNSegmentedControlState extends State<CNSegmentedControl>
       'sfSymbolGradientEnabled': widget.sfSymbols!
           .map((e) => e.gradient)
           .toList(),
+      if (widget.sfSymbols!.any((e) => e.weight != null))
+        'sfSymbolWeights': widget.sfSymbols!
+            .map((e) => e.weight?.name)
+            .toList(),
     },
   };
 

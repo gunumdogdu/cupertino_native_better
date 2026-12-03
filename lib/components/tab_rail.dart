@@ -262,6 +262,16 @@ class _CNTabRailState extends State<CNTabRail>
       'activeSfSymbols': widget.items
           .map((e) => e.activeIcon?.name ?? e.icon?.name ?? '')
           .toList(),
+      if (widget.items.any(
+        (e) => e.icon?.weight != null || e.activeIcon?.weight != null,
+      )) ...{
+        'sfSymbolWeights': widget.items
+            .map((e) => e.icon?.weight?.name)
+            .toList(),
+        'activeSfSymbolWeights': widget.items
+            .map((e) => (e.activeIcon ?? e.icon)?.weight?.name)
+            .toList(),
+      },
       'badges': widget.items.map((e) => e.badge ?? '').toList(),
       'customIconBytes': icons,
       'activeCustomIconBytes': activeIcons,
@@ -416,7 +426,12 @@ class _CNTabRailState extends State<CNTabRail>
       final symbol = selected ? (item.activeIcon ?? item.icon) : item.icon;
       if (symbol == null) return Icon(CupertinoIcons.circle, color: color);
       return CNIcon(
-        symbol: CNSymbol(symbol.name, size: 20, color: color),
+        symbol: CNSymbol(
+          symbol.name,
+          size: 20,
+          color: color,
+          weight: symbol.weight,
+        ),
         size: 22,
       );
     }

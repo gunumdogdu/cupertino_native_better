@@ -316,6 +316,7 @@ struct CNPopoverConfig {
     let symbol: String?
     let image: NSImage?
     let chevron: Bool
+    var weight: String? = nil
   }
   struct Row {
     let id: String
@@ -326,6 +327,7 @@ struct CNPopoverConfig {
     var checkedSymbol: String? = nil
     var checkedSymbolSize: CGFloat? = nil
     var checkedSymbolColor: Color? = nil
+    var checkedSymbolWeight: String? = nil
     let enabled: Bool
     /// Shows information only: not a button, never closes the popover
     /// (#129).
@@ -338,6 +340,7 @@ struct CNPopoverConfig {
     let symbol: String?
     var value: Bool
     let enabled: Bool
+    var weight: String? = nil
   }
   struct Action {
     let id: String?
@@ -379,11 +382,13 @@ struct CNPopoverConfig {
             trailing: r["trailingText"] as? String,
             symbol: r["leadingSfSymbol"] as? String,
             image: CNPopoverConfig.loadImage(r["leadingImage"] as? [String: Any]),
-            chevron: r["showChevron"] as? Bool ?? false),
+            chevron: r["showChevron"] as? Bool ?? false,
+            weight: r["leadingSfSymbolWeight"] as? String),
           checked: r["checked"] as? Bool ?? false,
           checkedSymbol: r["checkedSymbol"] as? String,
           checkedSymbolSize: (r["checkedSymbolSize"] as? NSNumber).map { CGFloat(truncating: $0) },
           checkedSymbolColor: (r["checkedSymbolColor"] as? NSNumber).map { Color(nsColor: ImageUtils.colorFromARGB($0.intValue)) },
+          checkedSymbolWeight: r["checkedSymbolWeight"] as? String,
           enabled: r["enabled"] as? Bool ?? true,
           readOnly: r["readOnly"] as? Bool ?? false)
       }
@@ -394,7 +399,8 @@ struct CNPopoverConfig {
           subtitle: t["subtitle"] as? String,
           symbol: t["sfSymbol"] as? String,
           value: t["value"] as? Bool ?? false,
-          enabled: t["enabled"] as? Bool ?? true)
+          enabled: t["enabled"] as? Bool ?? true,
+          weight: t["sfSymbolWeight"] as? String)
       }
       actions = (dict["actions"] as? [[String: Any]] ?? []).map { a in
         Action(id: a["id"] as? String, label: a["label"] as? String ?? "",
@@ -658,7 +664,9 @@ struct CNPopoverBody: View {
       // menu does.
       if anyChecked {
         Image(systemName: row.checkedSymbol ?? "checkmark")
-          .font(.system(size: row.checkedSymbolSize ?? 11, weight: .semibold))
+          .font(.system(
+            size: row.checkedSymbolSize ?? 11,
+            weight: CNSymbolWeight.swiftUIWeight(row.checkedSymbolWeight) ?? .semibold))
           .foregroundStyle(row.checkedSymbolColor ?? tint ?? .primary)
           .opacity(row.checked ? 1 : 0)
           .frame(width: checkColumnWidth)
@@ -712,6 +720,7 @@ struct CNPopoverBody: View {
     } else if let symbol = item.symbol {
       Image(systemName: symbol)
         .foregroundStyle(.primary)
+        .cnSymbolWeight(item.weight)
         .accessibilityHidden(true)
     }
   }
@@ -723,6 +732,7 @@ struct CNPopoverBody: View {
         HStack(spacing: 8) {
           if let symbol = item.symbol {
             Image(systemName: symbol)
+              .cnSymbolWeight(item.weight)
               .frame(width: 18)
               .accessibilityHidden(true)
           }

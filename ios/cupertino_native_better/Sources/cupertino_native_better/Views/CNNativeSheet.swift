@@ -222,6 +222,7 @@ struct CNSheetConfig {
         let id: String
         let symbol: String?
         let label: String?
+        var weight: String? = nil
     }
     struct Item {
         let title: String
@@ -230,6 +231,7 @@ struct CNSheetConfig {
         let symbol: String?
         let image: UIImage?
         let chevron: Bool
+        var weight: String? = nil
     }
     struct Page {
         let title: String
@@ -238,6 +240,9 @@ struct CNSheetConfig {
         var badge: Int?
         let buttons: [Button]
         var items: [Item]
+        /// `CNSymbol.weight` of the page's symbol and of its selected symbol.
+        var weight: String? = nil
+        var activeWeight: String? = nil
     }
 
     let pages: [Page]
@@ -260,9 +265,12 @@ struct CNSheetConfig {
                 buttons: (p["buttons"] as? [[String: Any]] ?? []).map { b in
                     Button(id: b["id"] as? String ?? "",
                            symbol: b["sfSymbol"] as? String,
-                           label: b["label"] as? String)
+                           label: b["label"] as? String,
+                           weight: b["sfSymbolWeight"] as? String)
                 },
-                items: CNSheetConfig.parseItems(p["items"] as? [[String: Any]] ?? [])
+                items: CNSheetConfig.parseItems(p["items"] as? [[String: Any]] ?? []),
+                weight: p["sfSymbolWeight"] as? String,
+                activeWeight: p["activeSfSymbolWeight"] as? String
             )
         }
         detents = (args["detents"] as? [[String: Any]] ?? []).map { d in
@@ -286,7 +294,8 @@ struct CNSheetConfig {
                 trailing: i["trailingText"] as? String,
                 symbol: i["leadingSfSymbol"] as? String,
                 image: loadImage(i["leadingImage"] as? [String: Any]),
-                chevron: i["showChevron"] as? Bool ?? false
+                chevron: i["showChevron"] as? Bool ?? false,
+                weight: i["leadingSfSymbolWeight"] as? String
             )
         }
     }
@@ -342,8 +351,9 @@ final class CNSheetTabBarController: UITabBarController, UITabBarControllerDeleg
             let symbol = page.symbol ?? "circle"
             controller.tabBarItem = UITabBarItem(
                 title: page.title,
-                image: UIImage(systemName: symbol),
-                selectedImage: UIImage(systemName: page.activeSymbol ?? symbol))
+                image: CNSymbolWeight.apply(page.weight, to: UIImage(systemName: symbol)),
+                selectedImage: CNSymbolWeight.apply(
+                    page.activeWeight, to: UIImage(systemName: page.activeSymbol ?? symbol)))
             if let badge = page.badge, badge > 0 { controller.tabBarItem.badgeValue = "\(badge)" }
             return controller
         }
@@ -577,6 +587,7 @@ struct CNSheetPageView: View {
         } label: {
             if let symbol = button.symbol {
                 Image(systemName: symbol)
+                    .cnSymbolWeight(button.weight)
             } else {
                 Text(button.label ?? "")
             }
@@ -642,6 +653,7 @@ struct CNSheetPageView: View {
         } else if let symbol = item.symbol {
             Image(systemName: symbol)
                 .font(.title2)
+                .cnSymbolWeight(item.weight)
                 .foregroundStyle(.secondary)
                 .frame(width: 44, height: 44)
                 .accessibilityHidden(true)

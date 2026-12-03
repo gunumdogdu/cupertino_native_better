@@ -56,6 +56,9 @@ class CupertinoTabBarNSView: NSView {
   private var imageAssetFormats: [String] = []
   private var activeImageAssetFormats: [String] = []
   private var sizes: [CGFloat?] = []
+  /// `CNSymbol.weight` per item and per selected item, or nil for the default.
+  private var weights: [String?] = []
+  private var activeWeights: [String?] = []
   private var tint: NSColor?
   private var labelFontFamily: String?
   private var labelFontSize: CGFloat?
@@ -229,6 +232,8 @@ class CupertinoTabBarNSView: NSView {
     imageAssetFormats = (dict["imageAssetFormats"] as? [Any] ?? []).map { ($0 as? String) ?? "" }
     activeImageAssetFormats = (dict["activeImageAssetFormats"] as? [Any] ?? []).map { ($0 as? String) ?? "" }
     sizes = ((dict["sfSymbolSizes"] as? [Any]) ?? []).map { ($0 as? NSNumber).map { CGFloat(truncating: $0) } }
+    weights = ((dict["sfSymbolWeights"] as? [Any]) ?? []).map { $0 as? String }
+    activeWeights = ((dict["activeSfSymbolWeights"] as? [Any]) ?? []).map { $0 as? String }
   }
 
   private func readFont(_ dict: [String: Any]) {
@@ -310,7 +315,11 @@ class CupertinoTabBarNSView: NSView {
       ? ((i < activeSymbols.count && !activeSymbols[i].isEmpty) ? activeSymbols[i] : (i < symbols.count ? symbols[i] : ""))
       : (i < symbols.count ? symbols[i] : "")
     guard !name.isEmpty else { return nil }
-    return symbolImage(name, requestedSize: requested, description: label.isEmpty ? name : label)
+    let weights = active ? activeWeights : self.weights
+    return symbolImage(
+      name, requestedSize: requested, description: label.isEmpty ? name : label,
+      weight: i < weights.count ? weights[i] : nil
+    )
   }
 
   /// Item `i`'s image asset from `data` (its bytes) or `paths` (a Flutter
@@ -333,9 +342,14 @@ class CupertinoTabBarNSView: NSView {
     return image
   }
 
-  private func symbolImage(_ name: String, requestedSize: CGFloat?, description: String) -> NSImage? {
+  private func symbolImage(
+    _ name: String, requestedSize: CGFloat?, description: String, weight: String? = nil
+  ) -> NSImage? {
     guard let base = NSImage(systemSymbolName: name, accessibilityDescription: description) else { return nil }
-    let config = NSImage.SymbolConfiguration(pointSize: Self.symbolPointSize(requestedSize), weight: .regular)
+    let config = NSImage.SymbolConfiguration(
+      pointSize: Self.symbolPointSize(requestedSize),
+      weight: CNSymbolWeight.fontWeight(weight) ?? .regular
+    )
     return base.withSymbolConfiguration(config) ?? base
   }
 

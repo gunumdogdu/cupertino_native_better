@@ -24,6 +24,8 @@ struct MacGlassGroupButtonData {
   let badgeCount: Int?
   let menuLabels: [String]?
   let menuSfSymbols: [String]?
+  /// `CNSymbol.weight` of the SF Symbol; nil draws the default.
+  let iconWeight: Font.Weight?
 
   var isPopup: Bool { !(menuLabels ?? []).isEmpty }
 
@@ -31,6 +33,7 @@ struct MacGlassGroupButtonData {
     title = dict["label"] as? String
     iconName = dict["iconName"] as? String
     iconSize = (dict["iconSize"] as? NSNumber).map { CGFloat(truncating: $0) } ?? 20
+    iconWeight = CNSymbolWeight.swiftUIWeight(dict["iconWeight"])
     iconColor = (dict["iconColor"] as? NSNumber).map { Color(nsColor: macGroupColor($0.intValue)) }
     tint = (dict["tint"] as? NSNumber).map { Color(nsColor: macGroupColor($0.intValue)) }
     style = dict["style"] as? String ?? "glass"
@@ -199,7 +202,7 @@ struct MacGlassGroupButton: View {
             .foregroundStyle(iconColor ?? .primary)
         } else if let name = data.iconName {
           Image(systemName: name)
-            .font(.system(size: data.iconSize))
+            .font(.system(size: data.iconSize, weight: data.iconWeight ?? .regular))
             .foregroundStyle(iconColor ?? .primary)
         }
         if let title = data.title {
