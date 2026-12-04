@@ -1,3 +1,14 @@
+## 2.18.1
+
+> On macOS, selecting a sidebar row no longer selects a section header with it, so the row's highlight keeps its four rounded corners (#221).
+
+### Fixed — a macOS sidebar selected a section header with a row (#221)
+- **The bug.** In `CNSidebar`, the macOS `CNTabRail` and `CNTabBarNative`'s window sidebar, selecting the first row also selected the first section's header, and selecting the second row selected the second section's header. AppKit drew one highlight across both, so the first row's highlight had square top corners. In a sidebar with titled sections, the header was drawn selected too.
+- **Why.** Each row is tagged with its index, and each section had an integer id counting from zero. SwiftUI also tags a section with its id, so the selection of row `n` matched section `n` as well.
+- **The fix.** Sections now have ids of their own type, which never match a row's index. Row indices, `selectedIndex` and the callbacks are unchanged.
+
+Thanks to @kjm0202 for finding it, tracing it with Accessibility Inspector and sending the fix.
+
 ## 2.18.0
 
 > `CNSymbol.weight` draws an SF Symbol at a font weight, in every component that takes a `CNSymbol`, on iOS and macOS (#218).
