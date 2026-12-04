@@ -236,6 +236,10 @@
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=symbolweight
 //     (#218 CNSymbol.weight in each component, ultra light beside black;
 //     AUTO=true also opens CNTabBarNative, printing `CNB_SHOT 218w-<step>`)
+//   flutter run -d macos -t lib/pr_probe_entry.dart --dart-define=PROBE=pr221
+//     (PR #221, a macOS sidebar selecting a section header with a row;
+//     AUTO=true selects rows 0, 1, 3 and 0, then opens CNTabBarNative and
+//     switches tabs, printing `CNB_SHOT pr221-<step>`)
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue154
 //     (#153 and #154, the former as issue153; AUTO=true flips #153's third
 //     row / steps #154's counter and remounts it, printing `CNB_SHOT`)
@@ -350,6 +354,7 @@ import 'demos/issue211_cupertino_ui_theme_test.dart';
 import 'demos/issue215_tab_bar_root_flutter_tabs_test.dart';
 import 'demos/issue218_switch_fling_offset_test.dart';
 import 'demos/issue218_symbol_weight_test.dart';
+import 'demos/pr221_sidebar_selection_test.dart';
 import 'demos/scroll_edge_effect.dart';
 
 const String _probe = String.fromEnvironment('PROBE', defaultValue: 'pr67');
@@ -665,6 +670,9 @@ class _ProbeApp extends StatelessWidget {
     }
     if (_probe == 'symbolweight') {
       return const Issue218SymbolWeightTestPage(autoCycle: _auto);
+    }
+    if (_probe == 'pr221') {
+      return const Pr221SidebarSelectionTestPage(autoCycle: _auto);
     }
     if (_probe == 'edge') {
       return const ScrollEdgeEffectDemoPage(autoCycle: _auto);

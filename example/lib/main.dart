@@ -103,6 +103,7 @@ import 'demos/issue211_cupertino_ui_theme_test.dart';
 import 'demos/issue215_tab_bar_root_flutter_tabs_test.dart';
 import 'demos/issue218_switch_fling_offset_test.dart';
 import 'demos/issue218_symbol_weight_test.dart';
+import 'demos/pr221_sidebar_selection_test.dart';
 import 'demos/issue192_search_bar_sheet_paint_test.dart';
 import 'demos/issue151_thumbless_slider_seek_test.dart';
 import 'demos/issue153_button_label_color_light_dark_test.dart';
@@ -1779,6 +1780,20 @@ class HomePage extends StatelessWidget {
                     Navigator.of(context).push(
                       CupertinoPageRoute(
                         builder: (_) => const Issue218SymbolWeightTestPage(),
+                      ),
+                    );
+                  },
+                ),
+                CupertinoListTile(
+                  title: Text('PR #221: Sidebar selection'),
+                  leading: CNIcon(
+                    symbol: CNSymbol('sidebar.left', color: accentColor),
+                  ),
+                  trailing: CupertinoListTileChevron(),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      CupertinoPageRoute(
+                        builder: (_) => const Pr221SidebarSelectionTestPage(),
                       ),
                     );
                   },
