@@ -108,12 +108,13 @@ final class CNPopoverManager: NSObject, NSPopoverDelegate {
       return
     }
 
-    let store = CNPopoverStore(content: config.content, tint: config.tint.map { Color($0) })
-    let width = config.width ?? Self.idealWidth(of: config.content, in: 200...360)
+    let store = CNPopoverStore(content: config.content, tint: config.tint.map { Color($0) },
+                               layout: config.layout)
+    let width = config.width ?? Self.idealWidth(of: config.content, layout: config.layout, in: 200...360)
     store.width = width
     let screenHeight = (view.window?.screen ?? NSScreen.main)?.visibleFrame.height ?? 800
     store.maxHeight = max(120, screenHeight * 0.8)
-    store.height = min(Self.height(of: config.content, width: width), store.maxHeight)
+    store.height = min(Self.height(of: config.content, layout: config.layout, width: width), store.maxHeight)
 
     let host = NSHostingController(rootView: CNPopoverRootView(store: store))
     let popover = NSPopover()
@@ -290,15 +291,17 @@ final class CNPopoverManager: NSObject, NSPopoverDelegate {
   }
 
   /// The width the content takes on one line, within [range].
-  static func idealWidth(of content: CNPopoverConfig.Content, in range: ClosedRange<CGFloat>) -> CGFloat {
-    let ideal = NSHostingView(rootView: CNPopoverMeasure(content: content)).intrinsicContentSize.width
+  static func idealWidth(of content: CNPopoverConfig.Content, layout: CNPopoverLayout,
+                         in range: ClosedRange<CGFloat>) -> CGFloat {
+    let ideal = NSHostingView(rootView: CNPopoverMeasure(content: content, layout: layout))
+      .intrinsicContentSize.width
     guard ideal.isFinite, ideal > 0 else { return range.upperBound }
     return min(range.upperBound, max(range.lowerBound, ceil(ideal)))
   }
 
   /// The content's height at [width].
-  static func height(of content: CNPopoverConfig.Content, width: CGFloat) -> CGFloat {
-    let host = NSHostingController(rootView: CNPopoverMeasure(content: content))
+  static func height(of content: CNPopoverConfig.Content, layout: CNPopoverLayout, width: CGFloat) -> CGFloat {
+    let host = NSHostingController(rootView: CNPopoverMeasure(content: content, layout: layout))
     let size = host.sizeThatFits(in: NSSize(width: width, height: CGFloat.greatestFiniteMagnitude))
     return ceil(size.height)
   }
@@ -417,6 +420,8 @@ struct CNPopoverConfig {
   let width: CGFloat?
   let tint: NSColor?
   let isDark: Bool?
+  /// Row font, content padding, direction and initial scroll (#223).
+  let layout: CNPopoverLayout
 
   init?(args: [String: Any]) {
     guard let session = args["session"] as? Int,
@@ -429,6 +434,7 @@ struct CNPopoverConfig {
     width = (args["width"] as? NSNumber).map { CGFloat($0.doubleValue) }
     tint = (args["tint"] as? Int).map { ImageUtils.colorFromARGB($0) }
     isDark = args["isDark"] as? Bool
+    layout = CNPopoverLayout(args: args)
   }
 
   static func rect(_ value: Any?) -> CGRect? {
@@ -461,6 +467,7 @@ final class CNPopoverStore: ObservableObject {
   @Published var height: CGFloat = 100
   var maxHeight: CGFloat = 600
   let tint: Color?
+  let layout: CNPopoverLayout
 
   var onRow: (String) -> Void = { _ in }
   var onAction: (CNPopoverConfig.Action) -> Void = { _ in }
@@ -468,9 +475,10 @@ final class CNPopoverStore: ObservableObject {
   var onHeight: (CGFloat) -> Void = { _ in }
   var onEscape: () -> Void = {}
 
-  init(content: CNPopoverConfig.Content, tint: Color?) {
+  init(content: CNPopoverConfig.Content, tint: Color?, layout: CNPopoverLayout = CNPopoverLayout()) {
     self.content = content
     self.tint = tint
+    self.layout = layout
   }
 
   /// The switch at [index], reporting the user's changes. Values set by
@@ -505,18 +513,32 @@ struct CNPopoverRootView: View {
   @ObservedObject var store: CNPopoverStore
 
   var body: some View {
-    ScrollView(.vertical) {
-      CNPopoverBody(
-        content: store.content,
-        tint: store.tint,
-        toggle: { [store] in store.toggle($0) },
-        onRow: { [store] in store.onRow($0) },
-        onAction: { [store] in store.onAction($0) })
-        .frame(width: store.width)
-        .background(GeometryReader { proxy in
-          Color.clear.preference(key: CNPopoverHeightKey.self, value: proxy.size.height)
-        })
+    ScrollViewReader { proxy in
+      ScrollView(.vertical) {
+        CNPopoverBody(
+          content: store.content,
+          tint: store.tint,
+          layout: store.layout,
+          toggle: { [store] in store.toggle($0) },
+          onRow: { [store] in store.onRow($0) },
+          onAction: { [store] in store.onAction($0) })
+          .frame(width: store.width)
+          .background(GeometryReader { proxy in
+            Color.clear.preference(key: CNPopoverHeightKey.self, value: proxy.size.height)
+          })
+      }
+      .onAppear { [store] in
+        // Already at the checked row when the popover shows (#223).
+        guard store.layout.scrollToSelectedItem,
+              let index = store.content.rows.firstIndex(where: { $0.checked }) else { return }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+          proxy.scrollTo(CNPopoverBody.rowID(index), anchor: .center)
+        }
+      }
     }
+    .modifier(CNPopoverDirection(rtl: store.layout.rtl))
     .frame(width: store.width, height: store.height)
     .onPreferenceChange(CNPopoverHeightKey.self) { [store] height in
       store.onHeight(height)
@@ -528,11 +550,27 @@ struct CNPopoverRootView: View {
 /// The content measured off screen, before the popover is shown.
 struct CNPopoverMeasure: View {
   let content: CNPopoverConfig.Content
+  var layout = CNPopoverLayout()
 
   var body: some View {
-    CNPopoverBody(content: content, tint: nil,
+    CNPopoverBody(content: content, tint: nil, layout: layout,
                   toggle: { [content] in .constant(content.toggles[$0].value) },
                   onRow: { _ in }, onAction: { _ in })
+      .modifier(CNPopoverDirection(rtl: layout.rtl))
+  }
+}
+
+/// The rows' layout direction: right to left when the Flutter side is
+/// (#223). Without a direction from Dart, the system's.
+private struct CNPopoverDirection: ViewModifier {
+  let rtl: Bool?
+
+  func body(content: Content) -> some View {
+    if let rtl {
+      content.environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
+    } else {
+      content
+    }
   }
 }
 
@@ -541,11 +579,15 @@ struct CNPopoverMeasure: View {
 struct CNPopoverBody: View {
   let content: CNPopoverConfig.Content
   let tint: Color?
+  var layout = CNPopoverLayout()
   let toggle: (Int) -> Binding<Bool>
   let onRow: (String) -> Void
   let onAction: (CNPopoverConfig.Action) -> Void
 
   private var hasHeader: Bool { content.title != nil || content.message != nil }
+
+  /// The scroll id of the row at [index], for `scrollToSelectedItem`.
+  static func rowID(_ index: Int) -> String { "cn_popover_row_\(index)" }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -581,6 +623,7 @@ struct CNPopoverBody: View {
           .padding(.bottom, 12)
       }
     }
+    .padding(layout.padding)
     .tint(tint)
   }
 
@@ -640,20 +683,23 @@ struct CNPopoverBody: View {
     VStack(alignment: .leading, spacing: 0) {
       ForEach(content.rows.indices, id: \.self) { i in
         let row = content.rows[i]
-        if row.readOnly {
-          // Static text for VoiceOver: label and value, no button.
-          rowLabel(row)
-            .accessibilityAddTraits(row.checked ? .isSelected : [])
-        } else {
-          Button {
-            onRow(row.id)
-          } label: {
+        Group {
+          if row.readOnly {
+            // Static text for VoiceOver: label and value, no button.
             rowLabel(row)
+              .accessibilityAddTraits(row.checked ? .isSelected : [])
+          } else {
+            Button {
+              onRow(row.id)
+            } label: {
+              rowLabel(row)
+            }
+            .buttonStyle(CNPopoverRowStyle())
+            .disabled(!row.enabled)
+            .accessibilityAddTraits(row.checked ? .isSelected : [])
           }
-          .buttonStyle(CNPopoverRowStyle())
-          .disabled(!row.enabled)
-          .accessibilityAddTraits(row.checked ? .isSelected : [])
         }
+        .id(Self.rowID(i))
       }
     }
   }
@@ -682,17 +728,18 @@ struct CNPopoverBody: View {
       }
       VStack(alignment: .leading, spacing: 1) {
         Text(row.item.title)
+          .font(layout.titleFont)
           .fixedSize(horizontal: false, vertical: true)
         if let subtitle = row.item.subtitle {
           Text(subtitle)
-            .font(.caption)
+            .font(layout.subtitleFont ?? .caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
       }
       Spacer(minLength: 8)
       if let trailing = row.item.trailing {
-        Text(trailing).foregroundStyle(.secondary)
+        Text(trailing).font(layout.trailingFont).foregroundStyle(.secondary)
       }
       if row.item.chevron {
         Image(systemName: "chevron.right")
@@ -827,5 +874,67 @@ private struct CNPopoverRowHighlight: View {
         RoundedRectangle(cornerRadius: 7, style: .continuous)
           .fill(Color.primary.opacity(opacity)))
       .onHover { hovering = $0 }
+  }
+}
+
+// MARK: - Row font, padding, direction and initial scroll (#223)
+
+/// The `show` options that shape the rows: `rowFont` (family, size, weight),
+/// `contentPadding`, `rtl` and `scrollToSelectedItem`. They stay for the
+/// popover's life; `update` changes only the content.
+struct CNPopoverLayout {
+  /// The rows' title font, or nil for the system's.
+  var titleFont: Font?
+  /// Subtitles and trailing text: the family at their own sizes.
+  var subtitleFont: Font?
+  var trailingFont: Font?
+  /// Space around the whole content.
+  var padding = EdgeInsets()
+  /// Right to left from Dart's `Directionality`; nil keeps the system's.
+  var rtl: Bool?
+  var scrollToSelectedItem = false
+
+  init() {}
+
+  init(args: [String: Any]) {
+    if let font = args["rowFont"] as? [String: Any] {
+      let family = (font["family"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+      let size = (font["size"] as? NSNumber).map { CGFloat($0.doubleValue) }
+      let weight = CNFontResolver.weight(fromFlutterValue: (font["weight"] as? NSNumber)?.intValue)
+      // macOS popovers use the 13 pt system size.
+      titleFont = Self.font(family: family, size: size ?? 13, weight: weight)
+      if let family {
+        subtitleFont = Self.font(family: family, size: 10, weight: nil)
+        trailingFont = Self.font(family: family, size: 13, weight: nil)
+      }
+    }
+    if let p = args["contentPadding"] as? [String: Any] {
+      func v(_ key: String) -> CGFloat { CGFloat((p[key] as? NSNumber)?.doubleValue ?? 0) }
+      padding = EdgeInsets(top: v("top"), leading: v("start"), bottom: v("bottom"), trailing: v("end"))
+    }
+    rtl = args["rtl"] as? Bool
+    scrollToSelectedItem = args["scrollToSelectedItem"] as? Bool ?? false
+  }
+
+  private static func font(family: String?, size: CGFloat, weight: NSFont.Weight?) -> Font? {
+    if let family {
+      guard let nsFont = CNFontResolver.font(family: family, size: size, weight: weight) else { return nil }
+      return Font(nsFont)
+    }
+    return .system(size: size, weight: weight.map(Self.swiftUIWeight) ?? .regular)
+  }
+
+  private static func swiftUIWeight(_ w: NSFont.Weight) -> Font.Weight {
+    switch w {
+    case .ultraLight: return .ultraLight
+    case .thin: return .thin
+    case .light: return .light
+    case .medium: return .medium
+    case .semibold: return .semibold
+    case .bold: return .bold
+    case .heavy: return .heavy
+    case .black: return .black
+    default: return .regular
+    }
   }
 }

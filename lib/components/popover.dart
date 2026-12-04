@@ -379,6 +379,29 @@ class CNPopover {
   /// dismissal and fall back to another UI (#135). Its code is `no_anchor`,
   /// `refused` (UIKit didn't present it), or the native side's own code,
   /// such as `no_view` or `no_presenter`.
+  ///
+  /// ## Rows (#223)
+  ///
+  /// [rowFontFamily], [rowFontSize] and [rowFontWeight] set the font of the
+  /// rows' titles: a family declared under `fonts:` in `pubspec.yaml` (the
+  /// package registers it with the system the first time it is used), a
+  /// size in points (17 by default, the system's body size) and a weight.
+  /// The titles keep following Dynamic Type. Subtitles and trailing text
+  /// take the family at their own sizes. Null keeps the system font.
+  ///
+  /// [contentPadding] is the space around the whole content, inside the
+  /// popover's edges, e.g. `EdgeInsets.symmetric(vertical: 8)` so the first
+  /// and last rows don't touch the popover's top and bottom. The popover
+  /// grows by it. `start` and `end` follow the text direction.
+  ///
+  /// With [scrollToSelectedItem], a popover whose rows are taller than it
+  /// appears already scrolled so the first checked row is in view (centred
+  /// when it can be). The position is set before the popover is shown, so
+  /// it doesn't scroll as it opens.
+  ///
+  /// The rows follow the ambient [Directionality]: in a right-to-left app
+  /// they are mirrored (titles aligned right, checkmarks and icons on the
+  /// other side), as the popover's arrow edge already was.
   static Future<String?> show({
     required BuildContext context,
     required CNPopoverContent content,
@@ -389,6 +412,11 @@ class CNPopover {
     Color? tint,
     void Function(String id, bool value)? onToggleChanged,
     bool throwOnFailure = false,
+    String? rowFontFamily,
+    double? rowFontSize,
+    FontWeight? rowFontWeight,
+    EdgeInsetsGeometry? contentPadding,
+    bool scrollToSelectedItem = false,
   }) async {
     assert(
       anchorKey == null || anchorRect == null,
@@ -396,6 +424,7 @@ class CNPopover {
     );
     assert(!content.isEmpty, 'A CNPopover needs something to show.');
     assert(width == null || width > 0);
+    assert(rowFontSize == null || rowFontSize > 0);
 
     _closeFallback();
 
@@ -407,6 +436,8 @@ class CNPopover {
         content: content,
         tint: tint,
         onToggleChanged: onToggleChanged,
+        rowStyle: _rowTextStyle(rowFontFamily, rowFontSize, rowFontWeight),
+        contentPadding: contentPadding,
       );
     }
 
@@ -456,6 +487,12 @@ class CNPopover {
       tint: resolveColorToArgb(tint, context),
       isDark: ThemeHelper.themeIsDark(context),
       context: context,
+      rowFontFamily: rowFontFamily,
+      rowFontSize: rowFontSize,
+      rowFontWeight: rowFontWeight,
+      contentPadding: contentPadding,
+      textDirection: Directionality.maybeOf(context),
+      scrollToSelectedItem: scrollToSelectedItem,
     );
     _watch(session);
 
@@ -483,6 +520,8 @@ class CNPopover {
         content: content,
         tint: tint,
         onToggleChanged: onToggleChanged,
+        rowStyle: _rowTextStyle(rowFontFamily, rowFontSize, rowFontWeight),
+        contentPadding: contentPadding,
       );
     }
     return chosen;
@@ -605,11 +644,22 @@ class CNPopover {
 
   static _FallbackSession? _fallback;
 
+  /// The fallback's row title style for the `rowFont*` arguments, or null.
+  static TextStyle? _rowTextStyle(
+    String? family,
+    double? size,
+    FontWeight? weight,
+  ) => family == null && size == null && weight == null
+      ? null
+      : TextStyle(fontFamily: family, fontSize: size, fontWeight: weight);
+
   static Future<String?> _showFallback({
     required BuildContext context,
     required CNPopoverContent content,
     required Color? tint,
     required void Function(String id, bool value)? onToggleChanged,
+    TextStyle? rowStyle,
+    EdgeInsetsGeometry? contentPadding,
   }) {
     final notifier = ValueNotifier<CNPopoverContent>(content);
     final session = _FallbackSession(notifier);
@@ -623,6 +673,8 @@ class CNPopover {
           content: notifier,
           tint: tint,
           onToggleChanged: onToggleChanged,
+          rowStyle: rowStyle,
+          contentPadding: contentPadding,
         );
       },
     ).whenComplete(() {
@@ -797,15 +849,50 @@ Map<String, Object?> debugBuildPopoverPayload({
   int? tint,
   bool? isDark,
   BuildContext? context,
-}) => {
-  'session': session,
-  'anchor': _rectMap(anchor),
-  'edge': edge,
-  'content': debugEncodePopoverContent(content, context: context),
-  'width': ?width,
-  'tint': ?tint,
-  'isDark': ?isDark,
-};
+  String? rowFontFamily,
+  double? rowFontSize,
+  FontWeight? rowFontWeight,
+  EdgeInsetsGeometry? contentPadding,
+  TextDirection? textDirection,
+  bool scrollToSelectedItem = false,
+}) {
+  final rowFont = <String, Object?>{
+    'family': ?rowFontFamily,
+    'size': ?rowFontSize,
+    'weight': ?rowFontWeight?.value,
+  };
+  return {
+    'session': session,
+    'anchor': _rectMap(anchor),
+    'edge': edge,
+    'content': debugEncodePopoverContent(content, context: context),
+    'width': ?width,
+    'tint': ?tint,
+    'isDark': ?isDark,
+    if (rowFont.isNotEmpty) 'rowFont': rowFont,
+    'contentPadding': ?_paddingMap(contentPadding, textDirection),
+    if (textDirection != null) 'rtl': textDirection == TextDirection.rtl,
+    if (scrollToSelectedItem) 'scrollToSelectedItem': true,
+  };
+}
+
+/// [padding] as `top`, `bottom`, `start` and `end` in points, resolved for
+/// [direction] (start is the right side in a right-to-left layout).
+Map<String, double>? _paddingMap(
+  EdgeInsetsGeometry? padding,
+  TextDirection? direction,
+) {
+  if (padding == null) return null;
+  final d = direction ?? TextDirection.ltr;
+  final e = padding.resolve(d);
+  final rtl = d == TextDirection.rtl;
+  return {
+    'top': e.top,
+    'bottom': e.bottom,
+    'start': rtl ? e.right : e.left,
+    'end': rtl ? e.left : e.right,
+  };
+}
 
 /// The content of a [CNPopover] in a Cupertino popup, on platforms without
 /// a native popover.
@@ -814,11 +901,15 @@ class _PopoverFallback extends StatefulWidget {
     required this.content,
     required this.tint,
     required this.onToggleChanged,
+    this.rowStyle,
+    this.contentPadding,
   });
 
   final ValueListenable<CNPopoverContent> content;
   final Color? tint;
   final void Function(String id, bool value)? onToggleChanged;
+  final TextStyle? rowStyle;
+  final EdgeInsetsGeometry? contentPadding;
 
   @override
   State<_PopoverFallback> createState() => _PopoverFallbackState();
@@ -864,7 +955,9 @@ class _PopoverFallbackState extends State<_PopoverFallback> {
         child: CupertinoPopupSurface(
           child: SingleChildScrollView(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding:
+                  widget.contentPadding ??
+                  const EdgeInsets.symmetric(vertical: 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -897,7 +990,7 @@ class _PopoverFallbackState extends State<_PopoverFallback> {
                     Semantics(
                       selected: row.checked,
                       child: CupertinoListTile(
-                        title: Text(row.item.title),
+                        title: Text(row.item.title, style: widget.rowStyle),
                         subtitle: row.item.subtitle == null
                             ? null
                             : Text(row.item.subtitle!),
