@@ -1,3 +1,17 @@
+## 2.19.0
+
+> `CNPopover.show` can set the rows' font, add padding around the content and open already scrolled to the checked row, and its rows follow a right-to-left app (#223).
+
+### Added — row font, content padding and scroll to the checked row in `CNPopover` (#223)
+- **Why.** A popover's rows always used the system font, so in an app with its own font (an Arabic UI, say) the popover stood out. A rows-only popover had no space above its first row or below its last one. A long single-choice list, such as 68 years, always opened at the top, with the checked row out of view.
+- **Row font.** `rowFontFamily`, `rowFontSize` and `rowFontWeight` set the font of the rows' titles. A family can be one declared under `fonts:` in `pubspec.yaml`, as with `CNPopupMenuButton.itemLabelFontFamily`. Titles keep following Dynamic Type. Subtitles and trailing text take the family at their own sizes. Without a family, the size and weight apply to the system font.
+- **Content padding.** `contentPadding` adds space around the whole content, inside the popover's edges, and the popover grows by it. Use `EdgeInsets` or `EdgeInsetsDirectional`; start and end follow the text direction.
+- **Scroll to the checked row.** With `scrollToSelectedItem: true`, a popover whose rows don't all fit opens with its first checked row in the middle. The position is set before the first frame, so nothing is seen to scroll as the popover opens. A recording of it opening on iOS 27 shows 2015 centred in the first frame, while the popover is still growing.
+- **Right to left.** The rows now follow the ambient `Directionality`, as the arrow edge already did. In a right-to-left app the titles align right and the checkmark and icons move to the other side. There is no new parameter.
+- **Where.** iOS and macOS. Off Apple platforms the Cupertino popup takes the font, the padding (in place of its own 12 points above and below) and `scrollToSelectedItem` as well. Without the new arguments a popover looks as before.
+
+Thanks to @Ashhad08 for the request and the implementation.
+
 ## 2.18.1
 
 > On macOS, selecting a sidebar row no longer selects a section header with it, so the row's highlight keeps its four rounded corners (#221).
