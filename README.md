@@ -612,6 +612,24 @@ A row with `readOnly: true` only shows information, such as a label and its `tra
 
 `CNPopover.show` completes once the popover has gone, so the app can present a browser, a share sheet or an alert from its result straight away.
 
+For a long choice list, such as picking a year, `show` can style and place the rows (#223): `rowFontFamily`, `rowFontSize` and `rowFontWeight` set the rows' font (a family from `pubspec.yaml` works, and Dynamic Type still applies), `contentPadding` adds space around the content, and `scrollToSelectedItem: true` makes the popover appear already scrolled to the checked row. In a right-to-left app (from `Directionality`) the rows are mirrored.
+
+```dart
+await CNPopover.show(
+  context: fieldKey.currentContext!,
+  anchorKey: fieldKey,
+  rowFontFamily: 'MyFont',
+  rowFontSize: 17,
+  rowFontWeight: FontWeight.w500,
+  contentPadding: const EdgeInsets.symmetric(vertical: 8),
+  scrollToSelectedItem: true,
+  content: CNPopoverContent(rows: [
+    for (final y in years)
+      CNPopoverRow(id: '$y', item: CNListItem(title: '$y'), checked: y == selected),
+  ]),
+);
+```
+
 `gauges` adds labelled native bars under the message, such as storage used, and `throwOnFailure: true` makes `show` throw a `PlatformException` when the popover can't be shown, instead of returning `null` as for a dismissal (2.5):
 
 ```dart

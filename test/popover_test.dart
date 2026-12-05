@@ -191,6 +191,78 @@ void main() {
       expect(c['actions'], isEmpty);
     });
 
+    test('carries the row font, padding, direction and scroll (#223)', () {
+      final payload = debugBuildPopoverPayload(
+        session: 1,
+        content: const CNPopoverContent(title: 'Hi'),
+        anchor: Rect.zero,
+        edge: 'bottom',
+        rowFontFamily: 'Tajawal',
+        rowFontSize: 17,
+        rowFontWeight: FontWeight.w500,
+        contentPadding: const EdgeInsetsDirectional.only(
+          top: 8,
+          bottom: 6,
+          start: 4,
+          end: 2,
+        ),
+        textDirection: TextDirection.rtl,
+        scrollToSelectedItem: true,
+      );
+      expect(payload['rowFont'], {
+        'family': 'Tajawal',
+        'size': 17.0,
+        'weight': 500,
+      });
+      // Start and end stay start and end in a right-to-left layout.
+      expect(payload['contentPadding'], {
+        'top': 8.0,
+        'bottom': 6.0,
+        'start': 4.0,
+        'end': 2.0,
+      });
+      expect(payload['rtl'], isTrue);
+      expect(payload['scrollToSelectedItem'], isTrue);
+    });
+
+    test('resolves physical padding for the direction (#223)', () {
+      Map<String, Object?> pad(TextDirection d) => debugBuildPopoverPayload(
+        session: 1,
+        content: const CNPopoverContent(title: 'Hi'),
+        anchor: Rect.zero,
+        edge: 'bottom',
+        contentPadding: const EdgeInsets.only(left: 10, right: 3),
+        textDirection: d,
+      );
+      expect(pad(TextDirection.ltr)['contentPadding'], {
+        'top': 0.0,
+        'bottom': 0.0,
+        'start': 10.0,
+        'end': 3.0,
+      });
+      // In right to left the left side is the end.
+      expect(pad(TextDirection.rtl)['contentPadding'], {
+        'top': 0.0,
+        'bottom': 0.0,
+        'start': 3.0,
+        'end': 10.0,
+      });
+      expect(pad(TextDirection.ltr)['rtl'], isFalse);
+    });
+
+    test('leaves the #223 options out when not set', () {
+      final payload = debugBuildPopoverPayload(
+        session: 1,
+        content: const CNPopoverContent(title: 'Hi'),
+        anchor: Rect.zero,
+        edge: 'bottom',
+      );
+      expect(payload.containsKey('rowFont'), isFalse);
+      expect(payload.containsKey('contentPadding'), isFalse);
+      expect(payload.containsKey('rtl'), isFalse);
+      expect(payload.containsKey('scrollToSelectedItem'), isFalse);
+    });
+
     test('a cancel action has no id', () {
       const cancel = CNPopoverAction.cancel(label: 'Close');
       expect(cancel.id, isNull);
