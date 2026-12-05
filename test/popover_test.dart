@@ -657,6 +657,45 @@ void main() {
       expect(CNPopover.isShown, isFalse);
     }, variant: platforms);
 
+    testWidgets('opens scrolled to the checked row (#223)', (tester) async {
+      await tester.pumpWidget(page());
+      final years = CNPopoverContent(
+        rows: [
+          for (var y = 2027; y >= 1960; y--)
+            CNPopoverRow(
+              id: '$y',
+              item: CNListItem(title: '$y', subtitle: 'Year'),
+              checked: y == 1990,
+            ),
+        ],
+      );
+      final screen = Offset.zero & tester.view.physicalSize / 2;
+      bool onScreen(String text) =>
+          screen.contains(tester.getCenter(find.text(text)));
+
+      CNPopover.show(context: contextOf(tester), content: years);
+      await tester.pumpAndSettle();
+      expect(onScreen('2027'), isTrue);
+      expect(onScreen('1990'), isFalse);
+      await CNPopover.dismiss();
+      await tester.pumpAndSettle();
+
+      CNPopover.show(
+        context: contextOf(tester),
+        content: years,
+        scrollToSelectedItem: true,
+        rowFontFamily: 'Tajawal',
+      );
+      await tester.pumpAndSettle();
+      expect(onScreen('1990'), isTrue);
+      expect(onScreen('2027'), isFalse);
+      // The subtitles take the family too, as on the native side.
+      final subtitle = tester.widget<Text>(find.text('Year').first);
+      expect(subtitle.style?.fontFamily, 'Tajawal');
+      await CNPopover.dismiss();
+      await tester.pumpAndSettle();
+    }, variant: platforms);
+
     testWidgets('cancel, dismiss and update', (tester) async {
       await tester.pumpWidget(page());
       var result = CNPopover.show(context: contextOf(tester), content: content);

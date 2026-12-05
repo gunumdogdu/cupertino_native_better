@@ -402,6 +402,10 @@ class CNPopover {
   /// The rows follow the ambient [Directionality]: in a right-to-left app
   /// they are mirrored (titles aligned right, checkmarks and icons on the
   /// other side), as the popover's arrow edge already was.
+  ///
+  /// The Cupertino popup used off Apple platforms takes the font, the
+  /// padding (in place of its own 12 points above and below) and
+  /// [scrollToSelectedItem] too.
   static Future<String?> show({
     required BuildContext context,
     required CNPopoverContent content,
@@ -437,7 +441,9 @@ class CNPopover {
         tint: tint,
         onToggleChanged: onToggleChanged,
         rowStyle: _rowTextStyle(rowFontFamily, rowFontSize, rowFontWeight),
+        rowFontFamily: rowFontFamily,
         contentPadding: contentPadding,
+        scrollToSelectedItem: scrollToSelectedItem,
       );
     }
 
@@ -521,7 +527,9 @@ class CNPopover {
         tint: tint,
         onToggleChanged: onToggleChanged,
         rowStyle: _rowTextStyle(rowFontFamily, rowFontSize, rowFontWeight),
+        rowFontFamily: rowFontFamily,
         contentPadding: contentPadding,
+        scrollToSelectedItem: scrollToSelectedItem,
       );
     }
     return chosen;
@@ -659,7 +667,9 @@ class CNPopover {
     required Color? tint,
     required void Function(String id, bool value)? onToggleChanged,
     TextStyle? rowStyle,
+    String? rowFontFamily,
     EdgeInsetsGeometry? contentPadding,
+    bool scrollToSelectedItem = false,
   }) {
     final notifier = ValueNotifier<CNPopoverContent>(content);
     final session = _FallbackSession(notifier);
@@ -674,7 +684,9 @@ class CNPopover {
           tint: tint,
           onToggleChanged: onToggleChanged,
           rowStyle: rowStyle,
+          rowFontFamily: rowFontFamily,
           contentPadding: contentPadding,
+          scrollToSelectedItem: scrollToSelectedItem,
         );
       },
     ).whenComplete(() {
@@ -902,14 +914,22 @@ class _PopoverFallback extends StatefulWidget {
     required this.tint,
     required this.onToggleChanged,
     this.rowStyle,
+    this.rowFontFamily,
     this.contentPadding,
+    this.scrollToSelectedItem = false,
   });
 
   final ValueListenable<CNPopoverContent> content;
   final Color? tint;
   final void Function(String id, bool value)? onToggleChanged;
   final TextStyle? rowStyle;
+
+  /// The family of the subtitles and trailing text, as on the native side.
+  final String? rowFontFamily;
   final EdgeInsetsGeometry? contentPadding;
+
+  /// Opens scrolled to the first checked row (#223).
+  final bool scrollToSelectedItem;
 
   @override
   State<_PopoverFallback> createState() => _PopoverFallbackState();
@@ -918,11 +938,24 @@ class _PopoverFallback extends StatefulWidget {
 class _PopoverFallbackState extends State<_PopoverFallback> {
   final Map<String, bool> _values = {};
 
+  /// The first checked row, for [_PopoverFallback.scrollToSelectedItem].
+  final GlobalKey _checkedRow = GlobalKey();
+
   @override
   void initState() {
     super.initState();
     _takeValues();
     widget.content.addListener(_onContent);
+    if (widget.scrollToSelectedItem) {
+      // After the first layout, while the popup is still sliding in from
+      // below the screen, so the jump isn't seen.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final row = _checkedRow.currentContext;
+        if (row != null && row.mounted) {
+          Scrollable.ensureVisible(row, alignment: 0.5);
+        }
+      });
+    }
   }
 
   @override
@@ -948,6 +981,10 @@ class _PopoverFallbackState extends State<_PopoverFallback> {
     final secondary = CupertinoColors.secondaryLabel.resolveFor(context);
     final navigator = Navigator.of(context);
     final buttons = content.actions;
+    final firstChecked = content.rows.indexWhere((r) => r.checked);
+    final detailStyle = widget.rowFontFamily == null
+        ? null
+        : TextStyle(fontFamily: widget.rowFontFamily);
     return SafeArea(
       top: false,
       child: Padding(
@@ -986,17 +1023,18 @@ class _PopoverFallbackState extends State<_PopoverFallback> {
                     ),
                   for (final gauge in content.gauges)
                     _FallbackGauge(gauge: gauge, tint: gauge.tint ?? tint),
-                  for (final row in content.rows)
+                  for (final (i, row) in content.rows.indexed)
                     Semantics(
+                      key: i == firstChecked ? _checkedRow : null,
                       selected: row.checked,
                       child: CupertinoListTile(
                         title: Text(row.item.title, style: widget.rowStyle),
                         subtitle: row.item.subtitle == null
                             ? null
-                            : Text(row.item.subtitle!),
+                            : Text(row.item.subtitle!, style: detailStyle),
                         additionalInfo: row.item.trailingText == null
                             ? null
-                            : Text(row.item.trailingText!),
+                            : Text(row.item.trailingText!, style: detailStyle),
                         trailing: row.checked
                             ? Icon(CupertinoIcons.check_mark, color: tint)
                             : null,
