@@ -72,6 +72,7 @@ import 'demos/issue142_tab_bar_font_rtl_test.dart';
 import 'demos/issue143_segmented_font_labels_test.dart';
 import 'demos/issue144_alert_font_rtl_test.dart';
 import 'demos/issue146_tab_rail_pushed_page_test.dart';
+import 'demos/issue227_tab_rail_press_labels_test.dart';
 import 'demos/issue147_popup_label_change_test.dart';
 import 'demos/issue149_glass_button_under_sheet_test.dart';
 import 'demos/issue156_glass_button_package_sheet_test.dart';
@@ -1394,6 +1395,21 @@ class HomePage extends StatelessWidget {
                       CupertinoPageRoute(
                         builder: (_) =>
                             const Issue146TabRailPushedPageTestPage(),
+                      ),
+                    );
+                  },
+                ),
+                CupertinoListTile(
+                  title: Text('#227: Tab rail labels on press'),
+                  leading: CNIcon(
+                    symbol: CNSymbol('hand.point.up.left', color: accentColor),
+                  ),
+                  trailing: CupertinoListTileChevron(),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      CupertinoPageRoute(
+                        builder: (_) =>
+                            const Issue227TabRailPressLabelsTestPage(),
                       ),
                     );
                   },

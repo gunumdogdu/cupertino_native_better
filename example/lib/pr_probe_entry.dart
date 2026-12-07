@@ -310,6 +310,8 @@ import 'demos/issue132_icon_only_tab_bar_test.dart';
 import 'demos/issue134_search_bar_state_test.dart';
 import 'demos/issue135_popover_gauge_failure_test.dart';
 import 'demos/issue223_popover_row_style_test.dart';
+import 'demos/issue226_foldable_cold_start_test.dart';
+import 'demos/issue227_tab_rail_press_labels_test.dart';
 import 'demos/issue136_tab_bar_measure_search_test.dart';
 import 'demos/issue137_slider_seek_test.dart';
 import 'demos/issue138_context_menu_preview_test.dart';
@@ -392,6 +394,7 @@ void main() {
   if (_probe == 'pr67report') {
     WidgetsBinding.instance.addPostFrameCallback((_) => pr67PrintReport());
   }
+  if (_probe == 'issue226') issue226StartEarly();
   runApp(const _ProbeApp());
 }
 
@@ -481,6 +484,14 @@ class _ProbeApp extends StatelessWidget {
     }
     if (_probe == 'issue223') {
       return const Issue223PopoverRowStyleTestPage(autoCycle: _auto);
+    }
+    if (_probe == 'issue226') {
+      return const Issue226FoldableColdStartTestPage();
+    }
+    if (_probe == 'issue227') {
+      return const Issue227TabRailPressLabelsTestPage(
+        initialLabels: bool.fromEnvironment('LABELS', defaultValue: true),
+      );
     }
     if (_probe == 'issue135') {
       return const Issue135PopoverGaugeFailureTestPage(autoCycle: _auto);
