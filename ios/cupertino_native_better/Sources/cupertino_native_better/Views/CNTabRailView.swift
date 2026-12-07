@@ -142,17 +142,23 @@ final class CNTabRailPlatformView: NSObject, FlutterPlatformView, UIGestureRecog
         switch press.state {
         case .began, .changed:
             if index != store.pressedIndex {
-                withAnimation(.snappy) { store.pressedIndex = index }
+                withAnimation(Self.pressAnimation) { store.pressedIndex = index }
             }
         case .ended:
-            withAnimation(.snappy) {
+            withAnimation(Self.releaseAnimation) {
                 store.pressedIndex = nil
                 if let index { store.select(index) }
             }
         default:
-            withAnimation(.snappy) { store.pressedIndex = nil }
+            withAnimation(Self.releaseAnimation) { store.pressedIndex = nil }
         }
     }
+
+    /// Timed against the system vertical tab bar on the iPhone Duo
+    /// simulator: it grows to 90 % in about 0.13 s with a slight overshoot,
+    /// and shrinks back in about 0.23 s (#227).
+    private static let pressAnimation = Animation.spring(duration: 0.25, bounce: 0.2)
+    private static let releaseAnimation = Animation.spring(duration: 0.3)
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         store.style == "rail"
@@ -184,6 +190,21 @@ final class CNTabRailStore: ObservableObject {
         static func height(_ count: Int) -> CGFloat {
             CGFloat(count) * item + CGFloat(max(count - 1, 0)) * spacing + 2 * inset
         }
+
+        /// While pressed, the rail grows to show each item's name under its
+        /// icon, as the system vertical tab bar does (#227): measured on the
+        /// iPhone Duo simulator, that bar goes from 49 to 77 points wide and
+        /// its items from 50 to 56 points apart.
+        static let pressedItemWidth: CGFloat = 67
+        static let pressedItemHeight: CGFloat = 52
+        /// Where the icon and the name sit while pressed, from the item's
+        /// centre: about 20 points apart, as on the system bar.
+        static let pressedIconOffset: CGFloat = -7
+        static let pressedLabelOffset: CGFloat = 14
+        static let pressedWidth = pressedItemWidth + 2 * inset
+        static func pressedHeight(_ count: Int) -> CGFloat {
+            CGFloat(count) * pressedItemHeight + CGFloat(max(count - 1, 0)) * spacing + 2 * inset
+        }
     }
 
     struct Item: Identifiable {
@@ -209,7 +230,12 @@ final class CNTabRailStore: ObservableObject {
     /// interactive glass plays its press from touches the views never get,
     /// so the glass stops being interactive too (#124).
     @Published var blocked = false
+    /// `CNTabRail.showsLabelsWhilePressed`.
+    @Published var labelsWhilePressed = true
     var onSelect: ((Int) -> Void)?
+
+    /// True while the rail is pressed and grown to show the names.
+    var expanded: Bool { labelsWhilePressed && pressedIndex != nil && style == "rail" }
 
     /// The rail item at [point] in a view of [size], which centres the rail
     /// as the SwiftUI layout does, or nil beyond the slop around the rail.
@@ -218,13 +244,18 @@ final class CNTabRailStore: ObservableObject {
     func railIndex(at point: CGPoint, in size: CGSize) -> Int? {
         let count = items.count
         guard count > 0 else { return nil }
-        let height = Rail.height(count)
-        let x = point.x - (size.width - Rail.width) / 2
+        // While pressed and grown, the items are where the grown rail draws
+        // them, still centred on the view.
+        let grown = expanded
+        let width = grown ? Rail.pressedWidth : Rail.width
+        let height = grown ? Rail.pressedHeight(count) : Rail.height(count)
+        let item = grown ? Rail.pressedItemHeight : Rail.item
+        let x = point.x - (size.width - width) / 2
         let y = point.y - (size.height - height) / 2
-        guard x >= -Rail.slop, x <= Rail.width + Rail.slop,
+        guard x >= -Rail.slop, x <= width + Rail.slop,
               y >= -Rail.slop, y <= height + Rail.slop else { return nil }
         // Each row owns its item plus half the spacing on either side.
-        let row = ((y - Rail.inset + Rail.spacing / 2) / (Rail.item + Rail.spacing)).rounded(.down)
+        let row = ((y - Rail.inset + Rail.spacing / 2) / (item + Rail.spacing)).rounded(.down)
         return min(max(Int(row), 0), count - 1)
     }
 
@@ -266,6 +297,9 @@ final class CNTabRailStore: ObservableObject {
             tint = Color(ImageUtils.colorFromARGB(argb))
         }
         if let s = dict["style"] as? String { style = s }
+        if let on = (dict["labelsWhilePressed"] as? NSNumber)?.boolValue {
+            labelsWhilePressed = on
+        }
     }
 
     /// Custom icons arrive pre-rendered by Dart as PNG bytes at the screen
@@ -328,37 +362,69 @@ struct CNTabRailSwiftUI: View {
     private typealias Rail = CNTabRailStore.Rail
 
     private var rail: some View {
-        GlassEffectContainer {
+        let expanded = store.expanded
+        return GlassEffectContainer {
             VStack(spacing: Rail.spacing) {
                 ForEach(store.items) { item in
                     let selected = item.id == store.selection
                     // While pressed, the highlight follows the finger.
                     let highlighted = item.id == (store.pressedIndex ?? store.selection)
-                    icon(item, selected: highlighted)
-                        .font(.system(size: 19, weight: .medium))
-                        .frame(width: Rail.item, height: Rail.item)
-                        .foregroundStyle(highlighted ? accent : Color.primary)
-                        .background {
-                            if highlighted {
-                                Capsule()
-                                    .fill(Color.primary.opacity(0.10))
-                                    .matchedGeometryEffect(id: "selection", in: selectionNamespace)
-                            }
-                        }
-                        .overlay(alignment: .topTrailing) { badge(item.badge).offset(x: 4, y: -2) }
-                        .contentShape(Capsule())
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(item.label)
-                        .accessibilityValue(item.badge)
-                        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : [.isButton])
-                        .accessibilityAction { store.select(item.id) }
-                        // Icons keep a fixed size, like the system tab bar's;
-                        // with a large text size, long-pressing shows the item
-                        // in the Large Content Viewer instead.
-                        .accessibilityShowsLargeContentViewer {
-                            icon(item, selected: selected)
-                            Text(item.label)
-                        }
+                    ZStack {
+                        // As on the system bar, the press moves only the
+                        // tint; the icon changes to the selected one when
+                        // the item is selected, on release.
+                        icon(item, selected: selected)
+                            .font(.system(size: 19, weight: .medium))
+                            .frame(width: Rail.item, height: Rail.item)
+                            .overlay(alignment: .topTrailing) { badge(item.badge).offset(x: 4, y: -2) }
+                            .offset(y: expanded ? Rail.pressedIconOffset : 0)
+                        // While pressed, every item shows its name under its
+                        // icon, at the system tab bar's fixed label size.
+                        // Always laid out, so that it only fades and moves.
+                        Text(item.label)
+                            .font(.system(size: 10, weight: .medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(width: Rail.pressedItemWidth - 4)
+                            .offset(y: expanded ? Rail.pressedLabelOffset : Rail.pressedLabelOffset / 2)
+                            .opacity(expanded ? 1 : 0)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(
+                        width: expanded ? Rail.pressedItemWidth : Rail.item,
+                        height: expanded ? Rail.pressedItemHeight : Rail.item
+                    )
+                    // The label colour, not `.primary`: with `.primary`, an item
+                    // whose tint changed blanked and showed its name twice for
+                    // the first frames of a press (seen frame by frame in
+                    // simulator recordings); with the label colour the tint
+                    // changes smoothly.
+                    .foregroundStyle(highlighted ? accent : Color(uiColor: .label))
+                    .contentShape(Capsule())
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(item.label)
+                    .accessibilityValue(item.badge)
+                    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : [.isButton])
+                    .accessibilityAction { store.select(item.id) }
+                    // Icons keep a fixed size, like the system tab bar's;
+                    // with a large text size, long-pressing shows the item
+                    // in the Large Content Viewer instead.
+                    .accessibilityShowsLargeContentViewer {
+                        icon(item, selected: selected)
+                        Text(item.label)
+                    }
+                }
+            }
+            // One highlight that slides to the item under the finger, or to
+            // the selected item.
+            .background(alignment: .top) {
+                let index = store.pressedIndex ?? store.selection
+                let itemHeight = expanded ? Rail.pressedItemHeight : Rail.item
+                if store.items.indices.contains(index) {
+                    Capsule()
+                        .fill(Color.primary.opacity(0.10))
+                        .frame(width: expanded ? Rail.pressedItemWidth : Rail.item, height: itemHeight)
+                        .offset(y: CGFloat(index) * (itemHeight + Rail.spacing))
                 }
             }
             .padding(Rail.inset)

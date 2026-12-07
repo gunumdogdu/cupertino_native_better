@@ -282,6 +282,12 @@ class CNFoldable {
   static int _clients = 0;
   static bool _handlerInstalled = false;
 
+  /// `onStateChanged` messages received so far. [start] applies its reply
+  /// only if none arrived while the reply was on its way: the reply is a
+  /// snapshot taken when `start` reached the native side, so a message that
+  /// overtook it is newer (#226).
+  static int _updates = 0;
+
   /// The latest state. Updates while at least one [start] is active.
   static ValueListenable<CNFoldableState> get state => _state;
 
@@ -297,6 +303,7 @@ class CNFoldable {
       _handlerInstalled = true;
       _channel.setMethodCallHandler((call) async {
         if (call.method == 'onStateChanged') {
+          _updates++;
           _state.value = CNFoldableState.fromMap(
             call.arguments as Map<Object?, Object?>?,
           );
@@ -305,8 +312,11 @@ class CNFoldable {
     }
     if (_clients != 1) return;
     try {
+      final updatesBefore = _updates;
       final reply = await _channel.invokeMapMethod<Object?, Object?>('start');
-      _state.value = CNFoldableState.fromMap(reply);
+      if (_updates == updatesBefore) {
+        _state.value = CNFoldableState.fromMap(reply);
+      }
     } on MissingPluginException {
       // Tests and hot-restart edge cases: stay unsupported.
     } on PlatformException {

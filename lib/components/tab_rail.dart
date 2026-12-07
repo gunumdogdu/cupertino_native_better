@@ -54,6 +54,7 @@ class CNTabRail extends StatefulWidget {
     this.tint,
     this.autoHideOnPageTransition = true,
     this.autoHideOnModal = true,
+    this.showsLabelsWhilePressed = true,
   });
 
   /// The tabs. SF Symbols (`icon` / `activeIcon`), custom icons, image assets
@@ -88,6 +89,16 @@ class CNTabRail extends StatefulWidget {
   /// and its glass is clipped to its own box while the modal is up. Needs
   /// `CNTabBarRouteObserver()` in the navigator's `navigatorObservers`.
   final bool autoHideOnModal;
+
+  /// When true (default), pressing the [CNTabRailStyle.rail] style grows it
+  /// to show every item's label under its icon until the finger lifts, as
+  /// the iOS 27.1 system vertical tab bar does at every text size (#227).
+  /// The rail grows around its centre, past its own box, over what is
+  /// beside it. Off, a press only moves the highlight; the labels then show
+  /// only at accessibility text sizes, in the Large Content Viewer.
+  ///
+  /// iOS only. On macOS the rail's label is each item's tooltip.
+  final bool showsLabelsWhilePressed;
 
   /// Width of the [CNTabRailStyle.rail] style.
   static const double railWidth = 54;
@@ -195,6 +206,7 @@ class _CNTabRailState extends State<CNTabRail>
     'tint': resolveColorToArgb(_tint, context),
     'isDark': ThemeHelper.isDark(context),
     'style': widget.style.name,
+    'labelsWhilePressed': widget.showsLabelsWhilePressed,
   };
 
   void _syncStyle() {

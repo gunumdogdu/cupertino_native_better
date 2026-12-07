@@ -3,6 +3,8 @@ import 'dart:ui' show DisplayFeatureState, DisplayFeatureType;
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// What the native side sends for an iPhone Duo in the book pose: the device
@@ -115,6 +117,86 @@ void main() {
 
       expect(features, hasLength(1));
       expect(features.single.type, DisplayFeatureType.cutout);
+    });
+  });
+
+  group('CNFoldable.start', () {
+    const channel = MethodChannel('cn_foldable');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+    // What `start` answers before the tracking view has read the hinge and
+    // the regions.
+    final early = <Object?, Object?>{
+      'supported': true,
+      'attached': true,
+      'width': 669.0,
+      'height': 951.0,
+      'verticalBarSide': 'none',
+      'regions': <Object?>[],
+    };
+
+    Future<void> sendStateChanged(Map<Object?, Object?> state) =>
+        messenger.handlePlatformMessage(
+          channel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall('onStateChanged', state),
+          ),
+          (_) {},
+        );
+
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.iOS);
+    tearDown(() async {
+      await CNFoldable.stop();
+      messenger.setMockMethodCallHandler(channel, null);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    test(
+      'a reply overtaken by onStateChanged does not replace it (#226)',
+      () async {
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'start') {
+            // The native side pushes the full state before its reply to
+            // `start`, which carries the older snapshot, is handled.
+            await sendStateChanged(_bookPose());
+            return early;
+          }
+          return null;
+        });
+
+        await CNFoldable.start();
+
+        expect(
+          CNFoldable.state.value.hinge?.status,
+          CNHingeStatus.partiallyOpen,
+        );
+        expect(CNFoldable.state.value.regions, hasLength(2));
+      },
+    );
+
+    test('the reply is applied when nothing overtook it', () async {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'start') return _bookPose();
+        return null;
+      });
+
+      await CNFoldable.start();
+
+      expect(CNFoldable.state.value, CNFoldableState.fromMap(_bookPose()));
+    });
+
+    test('onStateChanged after the reply still updates the state', () async {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'start') return early;
+        return null;
+      });
+
+      await CNFoldable.start();
+      expect(CNFoldable.state.value.regions, isEmpty);
+
+      await sendStateChanged(_bookPose());
+      expect(CNFoldable.state.value.regions, hasLength(2));
     });
   });
 
