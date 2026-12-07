@@ -22,6 +22,15 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
   private var configuredShape: String = "capsule"
   private var configuredCornerRadius: CGFloat? = nil
 
+  /// How far the view reaches past the glass on each side (`inset`). The
+  /// glass draws its glow past its shape, and Flutter draws what it paints
+  /// after a platform view above it only inside the view's bounds: past
+  /// them, the glow lies over it and lightens it up to a hard edge at the
+  /// bounds. Sized to cover the glow, the view keeps all of it under what
+  /// Flutter paints later, and the glass is inset by as much.
+  private var inset: CGFloat = 0
+  private var insetConstraints: [NSLayoutConstraint] = []
+
   init(frame: CGRect, viewId: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
     self.channel = FlutterMethodChannel(name: "CupertinoNativeLiquidGlassContainer_\(viewId)", binaryMessenger: messenger)
     self.container = UIView(frame: frame)
@@ -62,6 +71,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
       }
       appearance = dict["appearance"] as? String
     }
+    let inset = LiquidGlassContainerPlatformView.inset(from: args)
     let style = LiquidGlassContainerPlatformView.interfaceStyle(
       appearance: appearance,
       isDark: isDark
@@ -89,6 +99,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
     self.hostingController.safeAreaRegions = []
 
     super.init()
+    self.inset = inset
     self.configuredShape = shape
     self.configuredCornerRadius = cornerRadius
     
@@ -101,12 +112,13 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
     // Add hosting controller as child
     container.addSubview(hostingController.view)
     hostingController.view.translatesAutoresizingMaskIntoConstraints = false
-    NSLayoutConstraint.activate([
-      hostingController.view.topAnchor.constraint(equalTo: container.topAnchor),
-      hostingController.view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-      hostingController.view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-      hostingController.view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-    ])
+    insetConstraints = [
+      hostingController.view.topAnchor.constraint(equalTo: container.topAnchor, constant: inset),
+      hostingController.view.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: inset),
+      container.trailingAnchor.constraint(equalTo: hostingController.view.trailingAnchor, constant: inset),
+      container.bottomAnchor.constraint(equalTo: hostingController.view.bottomAnchor, constant: inset),
+    ]
+    NSLayoutConstraint.activate(insetConstraints)
     
     // Set up method channel handler
     channel.setMethodCallHandler { [weak self] (call, result) in
@@ -143,7 +155,10 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
       let radius = roundedCornerRadiusForCurrentShape()
       container.isOpaque = false
       container.clipsToBounds = true
-      container.layer.cornerRadius = radius
+      // With an inset the container is larger than the glass: clipping it
+      // would leave the glow inside the inset. The hosting view, clipped
+      // below, has the glass's own bounds.
+      container.layer.cornerRadius = inset > 0 ? 0 : radius
       container.layer.backgroundColor = UIColor.clear.cgColor
       container.layer.shadowOpacity = 0
       hostingController.view.clipsToBounds = true
@@ -160,7 +175,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
   }
 
   private func roundedCornerRadiusForCurrentShape() -> CGFloat {
-    let bounds = container.bounds
+    let bounds = hostingController.view.bounds
     switch configuredShape {
     case "circle":
       return min(bounds.width, bounds.height) / 2.0
@@ -238,6 +253,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
       isDark = isDarkBool
     }
     let appearance = dict["appearance"] as? String
+    setInset(Self.inset(from: dict))
     
     // Update the SwiftUI view
     configInteractive = interactive
@@ -261,6 +277,17 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
   
   func view() -> UIView {
     return container
+  }
+
+  static func inset(from args: Any?) -> CGFloat {
+    let value = ((args as? [String: Any])?["inset"] as? NSNumber)?.doubleValue ?? 0
+    return CGFloat(max(value, 0))
+  }
+
+  private func setInset(_ value: CGFloat) {
+    guard value != inset else { return }
+    inset = value
+    for constraint in insetConstraints { constraint.constant = value }
   }
 
   /// Turns this view's touches on or off. Not its subviews: turning them

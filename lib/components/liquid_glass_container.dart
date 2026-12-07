@@ -65,6 +65,18 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
         HaloContainmentMixin<LiquidGlassContainer> {
   static const double _macShadowOutset = 12;
 
+  /// How far past its shape the iOS glass draws its glow (the halo reach
+  /// [HaloContainmentMixin] works with).
+  static const double _iosGlowOutset = 24;
+
+  /// How much larger than the child the platform view is on each side, with
+  /// the glass inset by as much.
+  static double get _outset => switch (defaultTargetPlatform) {
+    TargetPlatform.macOS => _macShadowOutset,
+    TargetPlatform.iOS => _iosGlowOutset,
+    _ => 0,
+  };
+
   @override
   bool get autoHideOnModal => widget.autoHideOnModal;
 
@@ -157,13 +169,20 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
       );
     }
 
-    // AppKit draws the glass's shadow outside its shape, and a platform view
-    // is clipped to its bounds. On macOS the view is larger than the child by
-    // this much on each side, and the glass inset by as much, so the shadow
-    // that outlines light glass on a light background stays visible.
-    final outset = defaultTargetPlatform == TargetPlatform.macOS
-        ? _macShadowOutset
-        : 0.0;
+    // The glass draws its glow and shadow past its shape, so the view is
+    // larger than the child by this much on each side, and the glass inset
+    // by as much.
+    //
+    // On macOS a platform view is clipped to its bounds, and this keeps the
+    // shadow that outlines light glass on a light background visible.
+    //
+    // On iOS the glow draws past the view's bounds, and the engine draws
+    // what Flutter paints after a platform view above it only inside the
+    // view's bounds. Past them, the glow lay over that content, such as a
+    // snack bar sliding through the glass, and lightened it up to a hard
+    // line at the bounds. Covering the glow, the view keeps all of it under
+    // what is painted later, as inside the glass.
+    final outset = _outset;
 
     // Convert config to creation params
     final creationParams = <String, dynamic>{
@@ -237,8 +256,7 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
 
     try {
       await channel.invokeMethod('updateConfig', {
-        if (defaultTargetPlatform == TargetPlatform.macOS)
-          'inset': _macShadowOutset,
+        if (_outset > 0) 'inset': _outset,
         'effect': widget.config.effect.name,
         'shape': widget.config.shape.name,
         if (widget.config.cornerRadius != null)
