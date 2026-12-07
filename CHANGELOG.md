@@ -1,3 +1,26 @@
+## 2.20.0
+
+> A pressed `CNTabRail` shows every item's name under its icon, as the iOS 27.1 system vertical tab bar does, at any text size (#227). `CNFoldable` no longer loses the hinge and the reserved regions after a cold launch (#226).
+
+### Added — names on the pressed `CNTabRail` (#227)
+- **Why.** The rail style shows icons only. At the default text size nothing named an item, so a sighted user could only find out what an icon meant by tapping it. The name showed only at accessibility text sizes, in the Large Content Viewer.
+- **What the system does.** On iPhone Duo, the system vertical tab bar grows while it is pressed and shows every item's name under its icon until the finger lifts. It does this from the moment of the touch, at every text size.
+- **What the rail does now.** The same. While pressed, the rail grows around its centre, from 54 to 77 points wide, and every item shows its name under its icon at the system tab bar's label size. The item under the finger is tinted, and the names follow the finger as it slides from item to item. On release the rail shrinks back and selects the item. The sizes and timing were measured against the system bar on the iPhone Duo simulator.
+- **Over the content.** The grown rail draws past its own box, over what is beside it, as the system bar does. Its layout box, `CNTabRail.railWidth` and `railHeight`, is unchanged.
+- **Turning it off.** `showsLabelsWhilePressed: false` keeps the old behaviour, where a press only moves the highlight. `CNTabScaffold`'s rail uses the default.
+- **Where.** iOS. On macOS the rail is a native sidebar, and each item's label is its tooltip, as before.
+
+### Fixed — a pressed rail item blanked for a few frames
+- **The bug.** When a press moved the rail's highlight, the icon of the item it left disappeared for a few frames and faded back in.
+- **What changed.** Recordings frame by frame pinned it to how an item's tint changed. The untinted icons were drawn in `.primary`; drawn in the label colour, the tint changes smoothly and nothing blanks. The highlight is now one capsule that slides from item to item, instead of one per item handed over with `matchedGeometryEffect`. As on the system bar, a press changes only the tint, and an item's icon changes to its selected icon when the item is selected.
+
+### Fixed — `CNFoldable` lost the hinge and the regions after a cold launch (#226)
+- **The bug.** With `CNFoldable.start()` called early, as before `runApp`, the state could end up with no hinge and no reserved regions on a closed iPhone Duo. It stayed that way until the phone was rotated, opened or closed.
+- **Why.** The native side answers `start` straight away, with a snapshot taken before its tracking view has read the hinge and the regions, and sends the full state a moment later. The answer could arrive after the full state and overwrite it with the older snapshot. Nothing corrected it, because the native side doesn't send a state equal to the last one it sent.
+- **The fix.** The answer to `start` is applied only if no newer state arrived while it was on its way. On the iPhone Duo simulator, the old code overwrote a newer state on every cold launch, and once out of four the state stayed wrong. With the fix, a run with the debugger attached and five cold launches all ended with the hinge and both regions.
+
+Thanks to @safrah-admin for both reports, with the root cause and a fix for #226.
+
 ## 2.19.0
 
 > `CNPopover.show` can set the rows' font, add padding around the content and open already scrolled to the checked row, and its rows follow a right-to-left app (#223).

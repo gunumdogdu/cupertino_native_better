@@ -107,7 +107,7 @@
 
 ```yaml
 dependencies:
-  cupertino_native_better: ^2.19.0
+  cupertino_native_better: ^2.20.0
 ```
 
 The deployment targets are iOS&nbsp;15.0 and macOS&nbsp;12.0. Liquid Glass needs iOS&nbsp;26 or macOS&nbsp;26. Below iOS&nbsp;26 the widgets fall back to Cupertino widgets; on macOS they stay AppKit controls on every version. See [Platform Fallbacks](#platform-fallbacks).
@@ -1346,7 +1346,7 @@ CNTabBarNative.enable(
 );
 ```
 
-**`CNTabScaffold`** does the same for `CNTabBar`, which as a standalone bar never turns vertical on its own. It shows a `CNTabBar` at the bottom, swaps it for a `CNTabRail` in the vertical-bar column whenever iOS uses one, and can show a sidebar on wide screens. As on the system vertical bar, you can press the rail and slide to another tab. The body stays mounted, so folding never resets your page:
+**`CNTabScaffold`** does the same for `CNTabBar`, which as a standalone bar never turns vertical on its own. It shows a `CNTabBar` at the bottom, swaps it for a `CNTabRail` in the vertical-bar column whenever iOS uses one, and can show a sidebar on wide screens. As on the system vertical bar, you can press the rail and slide to another tab, and while it is pressed it grows to show every tab's name under its icon. The body stays mounted, so folding never resets your page:
 
 ```dart
 CNFoldableScope( // once, above the app
@@ -1513,7 +1513,7 @@ CNSlider(value: volume, semanticLabel: 'Volume', onChanged: setVolume)
 
 **macOS.** The controls are AppKit controls, so VoiceOver on the Mac reads them as the system's own, and `semanticLabel` names them there too: `CNButton`, `CNPopupMenuButton`, `CNSlider`, `CNSwitch`, `CNSegmentedControl`, `CNStepper`, `CNDatePicker`, `CNColorWell` and `CNProgressIndicator`. A `CNTabBar` badge is read as the tab's help. VoiceOver cannot open a `CNContextMenu` on macOS, because Flutter gives a widget no Show Menu action there; offer the same actions in a visible control too, such as a `CNPopupMenuButton`.
 
-**Dynamic Type.** Button titles follow the system text size. Tab bars, the tab rail and segmented controls keep a fixed size, as they do throughout iOS, and offer the **Large Content Viewer** instead: with a large text size, long-press an item to see it enlarged. `CNTabBar` and `CNTabBarNative` are system tab bars, and `CNTabRail` adopts the viewer as well: as on the system tab bar, slide to another item and lift your finger to select it.
+**Dynamic Type.** Button titles follow the system text size. Tab bars, the tab rail and segmented controls keep a fixed size, as they do throughout iOS, and offer the **Large Content Viewer** instead: with a large text size, long-press an item to see it enlarged. `CNTabBar` and `CNTabBarNative` are system tab bars, and `CNTabRail` adopts the viewer as well: as on the system tab bar, slide to another item and lift your finger to select it. At any text size, pressing the rail also shows every item's name under its icon, as the system vertical tab bar does (`showsLabelsWhilePressed`).
 
 **Reduce Transparency.** Flutter's `MediaQuery` has no flag for it. `CNAccessibility.reduceTransparency` is a `ValueListenable<bool>` for the whole app, read from iOS or macOS and updated while the app runs, so a blur the app draws itself can become a solid colour. Native glass and `CNScrollEdgeEffect` follow the setting by themselves.
 
@@ -2169,7 +2169,7 @@ addTearDown(PlatformVersion.reset);
    cupertino_native_plus: ^x.x.x
 
    # After
-   cupertino_native_better: ^2.19.0
+   cupertino_native_better: ^2.20.0
    ```
 
 2. Update imports:
