@@ -22,6 +22,15 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
   private var configuredShape: String = "capsule"
   private var configuredCornerRadius: CGFloat? = nil
 
+  /// How far the glass sits inside the view on each side: Flutter makes the
+  /// view that much larger than the child so the glow the glass draws past
+  /// its shape stays inside the view's bounds. Flutter content painted after
+  /// the view is then drawn above the glow everywhere, not only inside the
+  /// glass (#229).
+  private var inset: CGFloat = 0
+  /// The hosting view's edges in the container, kept to follow `inset`.
+  private var hostingEdges: [NSLayoutConstraint] = []
+
   init(frame: CGRect, viewId: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
     self.channel = FlutterMethodChannel(name: "CupertinoNativeLiquidGlassContainer_\(viewId)", binaryMessenger: messenger)
     self.container = UIView(frame: frame)
@@ -35,6 +44,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
     var interactive: Bool = false
     var isDark: Bool = false
     var appearance: String? = nil
+    var inset: CGFloat = 0
     
     if let dict = args as? [String: Any] {
       if let effectStr = dict["effect"] as? String {
@@ -61,6 +71,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
         isDark = isDarkBool
       }
       appearance = dict["appearance"] as? String
+      inset = Self.inset(from: dict)
     }
     let style = LiquidGlassContainerPlatformView.interfaceStyle(
       appearance: appearance,
@@ -91,6 +102,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
     super.init()
     self.configuredShape = shape
     self.configuredCornerRadius = cornerRadius
+    self.inset = inset
     
     // Sync Flutter's brightness mode (or the fixed appearance) with Swift at
     // initialization
@@ -98,15 +110,16 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
       self.hostingController.overrideUserInterfaceStyle = style
     }
     
-    // Add hosting controller as child
+    // Add hosting controller as child, inset by `inset` on each side
     container.addSubview(hostingController.view)
     hostingController.view.translatesAutoresizingMaskIntoConstraints = false
-    NSLayoutConstraint.activate([
-      hostingController.view.topAnchor.constraint(equalTo: container.topAnchor),
-      hostingController.view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-      hostingController.view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-      hostingController.view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-    ])
+    hostingEdges = [
+      hostingController.view.topAnchor.constraint(equalTo: container.topAnchor, constant: inset),
+      hostingController.view.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: inset),
+      container.trailingAnchor.constraint(equalTo: hostingController.view.trailingAnchor, constant: inset),
+      container.bottomAnchor.constraint(equalTo: hostingController.view.bottomAnchor, constant: inset),
+    ]
+    NSLayoutConstraint.activate(hostingEdges)
     
     // Set up method channel handler
     channel.setMethodCallHandler { [weak self] (call, result) in
@@ -138,12 +151,17 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
   /// Clips with the same rounded shape the SwiftUI glass uses so the
   /// layer's drop shadow doesn't leak past the rounded corners and show
   /// up as four square shadow nubs behind a modal scrim.
+  ///
+  /// The hosting view is the glass's frame, so its clip is what flattens
+  /// the glass. The container is larger by `inset` on each side, and its
+  /// corners are rounded by as much more, so its clip runs that far outside
+  /// the glass all round and never cuts into it.
   private func applyTransitionContainment(_ active: Bool) {
     if active {
       let radius = roundedCornerRadiusForCurrentShape()
       container.isOpaque = false
       container.clipsToBounds = true
-      container.layer.cornerRadius = radius
+      container.layer.cornerRadius = radius + inset
       container.layer.backgroundColor = UIColor.clear.cgColor
       container.layer.shadowOpacity = 0
       hostingController.view.clipsToBounds = true
@@ -160,7 +178,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
   }
 
   private func roundedCornerRadiusForCurrentShape() -> CGFloat {
-    let bounds = container.bounds
+    let bounds = container.bounds.insetBy(dx: inset, dy: inset)
     switch configuredShape {
     case "circle":
       return min(bounds.width, bounds.height) / 2.0
@@ -172,6 +190,19 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
     }
   }
   
+  /// The `inset` Flutter sends, 0 when left out.
+  private static func inset(from dict: [String: Any]) -> CGFloat {
+    max((dict["inset"] as? NSNumber).map { CGFloat(truncating: $0) } ?? 0, 0)
+  }
+
+  /// Moves the glass to `value` inside the view on each side.
+  private func setInset(_ value: CGFloat) {
+    guard value != inset else { return }
+    inset = value
+    for edge in hostingEdges { edge.constant = value }
+    container.setNeedsLayout()
+  }
+
   /// The trait the glass is drawn with: the app's brightness for
   /// `adaptive`, else the fixed light or dark look (Issue #165).
   ///
@@ -257,6 +288,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
     // Keep stored config in sync for `applyTransitionContainment`.
     self.configuredShape = shape
     self.configuredCornerRadius = cornerRadius
+    setInset(Self.inset(from: dict))
   }
   
   func view() -> UIView {

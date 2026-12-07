@@ -240,6 +240,10 @@
 //     (PR #221, a macOS sidebar selecting a section header with a row;
 //     AUTO=true selects rows 0, 1, 3 and 0, then opens CNTabBarNative and
 //     switches tabs, printing `CNB_SHOT pr221-<step>`)
+//   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue229
+//     (#229 a snack bar in an OverlayEntry sliding through a floating
+//     LiquidGlassContainer bar; AUTO=true shows it every 4 s, printing
+//     `CNB_SHOT 229-<step>` as it crosses the bar's lower edge)
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue154
 //     (#153 and #154, the former as issue153; AUTO=true flips #153's third
 //     row / steps #154's counter and remounts it, printing `CNB_SHOT`)
@@ -312,6 +316,7 @@ import 'demos/issue135_popover_gauge_failure_test.dart';
 import 'demos/issue223_popover_row_style_test.dart';
 import 'demos/issue226_foldable_cold_start_test.dart';
 import 'demos/issue227_tab_rail_press_labels_test.dart';
+import 'demos/issue229_glass_glow_band_test.dart';
 import 'demos/issue136_tab_bar_measure_search_test.dart';
 import 'demos/issue137_slider_seek_test.dart';
 import 'demos/issue138_context_menu_preview_test.dart';
@@ -492,6 +497,9 @@ class _ProbeApp extends StatelessWidget {
       return const Issue227TabRailPressLabelsTestPage(
         initialLabels: bool.fromEnvironment('LABELS', defaultValue: true),
       );
+    }
+    if (_probe == 'issue229') {
+      return const Issue229GlassGlowBandTestPage(autoCycle: _auto);
     }
     if (_probe == 'issue135') {
       return const Issue135PopoverGaugeFailureTestPage(autoCycle: _auto);

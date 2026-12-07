@@ -23,6 +23,11 @@ import '../utils/version_detector.dart';
 /// The glass takes the size of [child]: in a parent that stretches its
 /// children, such as a [ListView], wrap it in an [Align] to keep it to the
 /// child's own width.
+///
+/// The native view reaches past the child on each side, so the glow or
+/// shadow the glass draws past its shape stays inside it. A Flutter clip
+/// that ends at the child's edges, such as a [ClipRRect] around this widget,
+/// clips that glow too.
 class LiquidGlassContainer extends StatefulWidget {
   /// Creates a Liquid Glass container.
   ///
@@ -64,6 +69,30 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
         ModalHideMixin<LiquidGlassContainer>,
         HaloContainmentMixin<LiquidGlassContainer> {
   static const double _macShadowOutset = 12;
+
+  /// How far past its shape iOS 26's glass draws its glow: the reach
+  /// [HaloContainmentMixin] works with.
+  static const double _iosGlowOutset = 24;
+
+  /// How much larger than the child the native view is on each side, the
+  /// glass inset by as much, so what the glass draws past its shape stays
+  /// inside the view.
+  ///
+  /// AppKit draws the glass's shadow outside its shape, and the engine clips
+  /// every platform view to its bounds: on macOS this keeps the shadow that
+  /// outlines light glass on a light background visible.
+  ///
+  /// On iOS the engine draws Flutter content painted after a platform view
+  /// above it only inside the view's bounds; past them that content stays
+  /// under the view, and the glow drew over it. A snack bar in an overlay
+  /// sliding out through a glass bar got a lighter band with a hard edge
+  /// along the view's edge (#229). With the glow inside the view, Flutter
+  /// content painted later is drawn over it everywhere, as over the glass.
+  static double get _outset => switch (defaultTargetPlatform) {
+    TargetPlatform.macOS => _macShadowOutset,
+    TargetPlatform.iOS => _iosGlowOutset,
+    _ => 0,
+  };
 
   @override
   bool get autoHideOnModal => widget.autoHideOnModal;
@@ -157,13 +186,9 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
       );
     }
 
-    // AppKit draws the glass's shadow outside its shape, and a platform view
-    // is clipped to its bounds. On macOS the view is larger than the child by
-    // this much on each side, and the glass inset by as much, so the shadow
-    // that outlines light glass on a light background stays visible.
-    final outset = defaultTargetPlatform == TargetPlatform.macOS
-        ? _macShadowOutset
-        : 0.0;
+    // The view is larger than the child by this much on each side, and the
+    // glass inset by as much, so its glow or shadow stays inside the view.
+    final outset = _outset;
 
     // Convert config to creation params
     final creationParams = <String, dynamic>{
@@ -204,7 +229,8 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
         clipBehavior: Clip.none,
         fit: StackFit.passthrough,
         children: [
-          // Glass effect background from native view - sized to match child
+          // Glass effect background from native view - the child's size plus
+          // the outset on each side.
           // Wrap in IgnorePointer so the platform view never intercepts touches
           Positioned(
             left: -outset,
@@ -236,9 +262,9 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
     if (channel == null) return;
 
     try {
+      final outset = _outset;
       await channel.invokeMethod('updateConfig', {
-        if (defaultTargetPlatform == TargetPlatform.macOS)
-          'inset': _macShadowOutset,
+        if (outset > 0) 'inset': outset,
         'effect': widget.config.effect.name,
         'shape': widget.config.shape.name,
         if (widget.config.cornerRadius != null)

@@ -80,6 +80,7 @@ import 'demos/issue159_glass_button_page_pop_test.dart';
 import 'demos/issue161_glass_button_page_route_builder_sheet_test.dart';
 import 'demos/issue162_tab_bar_touch_regions_test.dart';
 import 'demos/issue165_glass_light_appearance_test.dart';
+import 'demos/issue229_glass_glow_band_test.dart';
 import 'demos/issue166_popup_menu_remount_test.dart';
 import 'demos/issue167_popup_menu_rtl_test.dart';
 import 'demos/issue168_popup_menu_checked_icon_test.dart';
@@ -1524,6 +1525,23 @@ class HomePage extends StatelessWidget {
                       CupertinoPageRoute(
                         builder: (_) =>
                             const Issue165GlassLightAppearanceTestPage(),
+                      ),
+                    );
+                  },
+                ),
+                CupertinoListTile(
+                  title: Text('#229: Glass glow band'),
+                  leading: CNIcon(
+                    symbol: CNSymbol(
+                      'rectangle.bottomhalf.filled',
+                      color: accentColor,
+                    ),
+                  ),
+                  trailing: CupertinoListTileChevron(),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      CupertinoPageRoute(
+                        builder: (_) => const Issue229GlassGlowBandTestPage(),
                       ),
                     );
                   },
