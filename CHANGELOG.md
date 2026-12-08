@@ -1,3 +1,19 @@
+## 2.20.1
+
+> Flutter content painted after a `LiquidGlassContainer`, like a snack bar sliding through it, is no longer lighter just past the glass's edge on iOS (#229). The glass no longer takes the taps meant for the native controls under it.
+
+### Fixed — a lighter band past the glass's edge (#229)
+- **The bug.** A Flutter widget painted after a `LiquidGlassContainer`, such as a snack bar in an `OverlayEntry`, was lighter just past the edge of the glass, with a hard line at the edge. As a snack bar slid out through a floating glass bar, a light line ran across it.
+- **Why.** On iOS the glass draws its glow about 24 points past its shape, past the bounds of its native view. Flutter draws what it paints after a native view above that view only inside the view's bounds. Past them, the glow lay over that content.
+- **The fix.** The native view now reaches 24 points past the glass on each side, with the glass inset by as much, as on macOS. The glow stays inside the view, so later content is drawn over all of it. The glass's own size and layout are unchanged. On the iPhone 17 Pro simulator (iOS 26.2), a dark snack bar crossing the glass's edge was up to 11 levels lighter just past the edge in every frame. Now it is the same colour on both sides, and the glass at rest is pixel-identical to 2.20.0.
+
+### Fixed — the glass took the taps meant for native controls under it
+- **The bug.** Flutter wraps each native view in views that take every touch inside its bounds. A native control painted before a `LiquidGlassContainer`, such as a `CNButton` under or beside it, didn't get the taps where the glass's native view covered it. With the larger view above, that would have been a 24-point strip around every glass.
+- **The fix.** Unless the glass is interactive, its native view now passes every touch through to the views under it, as it already did on macOS. Flutter content gets the touches as before. On the simulator, real taps on a `CNButton` 8 points above a glass bar all register, as do taps on the Flutter and native buttons inside the glass and drags that start on the glass.
+- **Interactive glass.** `LiquidGlassConfig(interactive: true)` takes touches on its shape, so its native view keeps to the shape, as before. On interactive glass, Flutter content crossing the glass's edge still shows the glow's edge.
+
+Thanks to @Ashhad08 for the report, with the measurements and the fix for the band (#230).
+
 ## 2.20.0
 
 > A pressed `CNTabRail` shows every item's name under its icon, as the iOS 27.1 system vertical tab bar does, at any text size (#227). `CNFoldable` no longer loses the hinge and the reserved regions after a cold launch (#226).
