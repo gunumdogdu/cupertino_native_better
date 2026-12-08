@@ -23,6 +23,13 @@ import '../utils/version_detector.dart';
 /// The glass takes the size of [child]: in a parent that stretches its
 /// children, such as a [ListView], wrap it in an [Align] to keep it to the
 /// child's own width.
+///
+/// The glass draws its glow and shadow past its shape, so its native view
+/// reaches past [child] on each side: 24 points on iOS (unless the glass is
+/// [LiquidGlassConfig.interactive]) and 12 on macOS. A clip around the
+/// container that ends at the child's edges, such as a [ClipRect], clips
+/// the glow and shadow too. To clip the child's content, put the clip
+/// inside, around [child].
 class LiquidGlassContainer extends StatefulWidget {
   /// Creates a Liquid Glass container.
   ///
