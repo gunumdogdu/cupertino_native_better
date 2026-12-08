@@ -70,8 +70,8 @@ Future<void> _finish(WidgetTester tester) async {
 
 const _childKey = ValueKey('child');
 
-Widget _glass({Color? tint}) => LiquidGlassContainer(
-  config: LiquidGlassConfig(tint: tint),
+Widget _glass({Color? tint, bool interactive = false}) => LiquidGlassContainer(
+  config: LiquidGlassConfig(tint: tint, interactive: interactive),
   child: const SizedBox(key: _childKey, width: 160, height: 56),
 );
 
@@ -132,4 +132,39 @@ void main() {
       }, skip: skip);
     });
   }
+  group('interactive LiquidGlassContainer on iOS', () {
+    // Interactive glass takes the touches on its view, so the view keeps to
+    // the glass's shape: past it, the view would take them from the native
+    // views painted before it.
+    testWidgets('the view keeps to the child', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      _mockNative(tester);
+      await _pump(tester, _glass(interactive: true));
+
+      expect(_created.single.containsKey('inset'), isFalse);
+      expect(
+        tester.getRect(find.byType(UiKitView)),
+        tester.getRect(find.byKey(_childKey)),
+      );
+      await _finish(tester);
+    }, skip: skip);
+
+    testWidgets('turning interactive on and off moves the inset in place', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      _mockNative(tester);
+      await _pump(tester, _glass());
+      await _pump(tester, _glass(interactive: true));
+      expect(_updates.last['inset'], 0.0);
+      final child = tester.getRect(find.byKey(_childKey));
+      expect(tester.getRect(find.byType(UiKitView)), child);
+
+      await _pump(tester, _glass());
+      expect(_updates.last['inset'], 24.0);
+      expect(tester.getRect(find.byType(UiKitView)), child.inflate(24));
+      expect(_created, hasLength(1), reason: 'the view is kept');
+      await _finish(tester);
+    }, skip: skip);
+  });
 }

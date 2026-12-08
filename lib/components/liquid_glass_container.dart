@@ -71,9 +71,14 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
 
   /// How much larger than the child the platform view is on each side, with
   /// the glass inset by as much.
-  static double get _outset => switch (defaultTargetPlatform) {
+  ///
+  /// Not for interactive glass on iOS: it takes the touches on its view, and
+  /// a view past its shape would take them from the native views next to it
+  /// that are painted before it. Other glass passes every touch through its
+  /// view (#229).
+  double get _outset => switch (defaultTargetPlatform) {
     TargetPlatform.macOS => _macShadowOutset,
-    TargetPlatform.iOS => _iosGlowOutset,
+    TargetPlatform.iOS => widget.config.interactive ? 0 : _iosGlowOutset,
     _ => 0,
   };
 
@@ -181,7 +186,8 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
     // view's bounds. Past them, the glow lay over that content, such as a
     // snack bar sliding through the glass, and lightened it up to a hard
     // line at the bounds. Covering the glow, the view keeps all of it under
-    // what is painted later, as inside the glass.
+    // what is painted later, as inside the glass. The native view then
+    // passes the touches on it to the views under it (#229).
     final outset = _outset;
 
     // Convert config to creation params
@@ -256,7 +262,9 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
 
     try {
       await channel.invokeMethod('updateConfig', {
-        if (_outset > 0) 'inset': _outset,
+        if (defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.macOS)
+          'inset': _outset,
         'effect': widget.config.effect.name,
         'shape': widget.config.shape.name,
         if (widget.config.cornerRadius != null)

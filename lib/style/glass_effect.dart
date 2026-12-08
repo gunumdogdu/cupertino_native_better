@@ -95,6 +95,12 @@ class LiquidGlassConfig {
   final Color? tint;
 
   /// Whether the glass effect should be interactive (responds to touch/pointer).
+  ///
+  /// On iOS, interactive glass takes the touches on its shape, before the
+  /// native views painted under it. Other glass passes every touch through.
+  /// Only other glass keeps its glow under the Flutter content painted after
+  /// it everywhere: where such content, like a snack bar sliding through,
+  /// crosses the edge of interactive glass, it is lighter just past the edge.
   final bool interactive;
 
   /// Whether the glass takes the light or the dark look.

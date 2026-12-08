@@ -4,7 +4,7 @@ import SwiftUI
 
 @available(iOS 26.0, *)
 class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
-  private let container: UIView
+  private let container: CNGlassContainerView
   private var hostingController: UIHostingController<LiquidGlassContainerSwiftUI>
   /// Whether the glass is interactive as configured, and whether a modal
   /// is above it (`setInteractive`). iOS 26's interactive glass plays its
@@ -33,7 +33,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
 
   init(frame: CGRect, viewId: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
     self.channel = FlutterMethodChannel(name: "CupertinoNativeLiquidGlassContainer_\(viewId)", binaryMessenger: messenger)
-    self.container = UIView(frame: frame)
+    self.container = CNGlassContainerView(frame: frame)
     self.container.backgroundColor = .clear
     
     // Parse arguments
@@ -100,6 +100,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
 
     super.init()
     self.inset = inset
+    container.passesTouches = !interactive
     self.configuredShape = shape
     self.configuredCornerRadius = cornerRadius
     
@@ -257,6 +258,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
     
     // Update the SwiftUI view
     configInteractive = interactive
+    container.passesTouches = !interactive
     let newGlassView = LiquidGlassContainerSwiftUI(
       effect: effect,
       shape: shape,
@@ -380,6 +382,45 @@ extension View {
 // Fallback for iOS < 26.
 //
 // Must register a MethodChannel no-op handler so Dart-side calls like
+/// The glass's root view. Flutter wraps it in a touch view and a clipping
+/// view, both as big as it, and those take every touch inside its bounds,
+/// before the native views painted under it. Unless the glass is
+/// interactive, it takes no touches of its own, so it turns them off too:
+/// a touch on the glass or its glow then reaches the native view under it,
+/// and Flutter gets it from there as from anywhere else (#229). On macOS
+/// the glass view's `hitTest` already returns nil.
+@available(iOS 26.0, *)
+final class CNGlassContainerView: UIView {
+  var passesTouches = true {
+    didSet {
+      if passesTouches != oldValue { applyToWrappers() }
+    }
+  }
+
+  override func didMoveToSuperview() {
+    super.didMoveToSuperview()
+    applyToWrappers()
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    applyToWrappers()
+  }
+
+  /// The clipping view is added when the view is first shown, hence
+  /// `didMoveToWindow` too. Views of other classes are left alone.
+  private func applyToWrappers() {
+    guard let touchView = superview,
+          NSStringFromClass(type(of: touchView)).hasSuffix("TouchInterceptingView")
+    else { return }
+    touchView.isUserInteractionEnabled = !passesTouches
+    if let clipView = touchView.superview,
+       NSStringFromClass(type(of: clipView)).hasSuffix("ChildClippingView") {
+      clipView.isUserInteractionEnabled = !passesTouches
+    }
+  }
+}
+
 // setTransitioning (Issue #29 halo containment) and setInteractive
 // (ModalHideMixin) don't throw MissingPluginException. Same fix as the
 // CupertinoGlassButtonGroup fallback.
