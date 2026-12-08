@@ -312,6 +312,7 @@ import 'demos/issue135_popover_gauge_failure_test.dart';
 import 'demos/issue223_popover_row_style_test.dart';
 import 'demos/issue226_foldable_cold_start_test.dart';
 import 'demos/issue227_tab_rail_press_labels_test.dart';
+import 'demos/issue229_glass_glow_seam_test.dart';
 import 'demos/issue136_tab_bar_measure_search_test.dart';
 import 'demos/issue137_slider_seek_test.dart';
 import 'demos/issue138_context_menu_preview_test.dart';
@@ -491,6 +492,13 @@ class _ProbeApp extends StatelessWidget {
     if (_probe == 'issue227') {
       return const Issue227TabRailPressLabelsTestPage(
         initialLabels: bool.fromEnvironment('LABELS', defaultValue: true),
+      );
+    }
+    if (_probe == 'issue229') {
+      return Issue229GlassGlowSeamTestPage(
+        scenario: _scenario,
+        auto: _auto,
+        interactive: bool.fromEnvironment('INTERACTIVE'),
       );
     }
     if (_probe == 'issue135') {

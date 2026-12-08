@@ -73,6 +73,7 @@ import 'demos/issue143_segmented_font_labels_test.dart';
 import 'demos/issue144_alert_font_rtl_test.dart';
 import 'demos/issue146_tab_rail_pushed_page_test.dart';
 import 'demos/issue227_tab_rail_press_labels_test.dart';
+import 'demos/issue229_glass_glow_seam_test.dart';
 import 'demos/issue147_popup_label_change_test.dart';
 import 'demos/issue149_glass_button_under_sheet_test.dart';
 import 'demos/issue156_glass_button_package_sheet_test.dart';
@@ -1410,6 +1411,39 @@ class HomePage extends StatelessWidget {
                       CupertinoPageRoute(
                         builder: (_) =>
                             const Issue227TabRailPressLabelsTestPage(),
+                      ),
+                    );
+                  },
+                ),
+                CupertinoListTile(
+                  title: Text('#229: Glass glow under a snack bar'),
+                  leading: CNIcon(
+                    symbol: CNSymbol(
+                      'rectangle.bottomhalf.filled',
+                      color: accentColor,
+                    ),
+                  ),
+                  trailing: CupertinoListTileChevron(),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      CupertinoPageRoute(
+                        builder: (_) => const Issue229GlassGlowSeamTestPage(),
+                      ),
+                    );
+                  },
+                ),
+                CupertinoListTile(
+                  title: Text('#229: Taps beside the glass'),
+                  leading: CNIcon(
+                    symbol: CNSymbol('hand.tap', color: accentColor),
+                  ),
+                  trailing: CupertinoListTileChevron(),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      CupertinoPageRoute(
+                        builder: (_) => const Issue229GlassGlowSeamTestPage(
+                          scenario: 'touch',
+                        ),
                       ),
                     );
                   },
