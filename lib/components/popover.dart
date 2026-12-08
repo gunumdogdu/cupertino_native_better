@@ -261,6 +261,80 @@ class CNPopoverContent {
       actions.isEmpty;
 }
 
+/// The lines between a [CNPopover]'s rows and between its switches.
+///
+/// By default each line is the system separator, starting where the rows'
+/// text starts (after the leading icons, when there are any) and running
+/// to the popover's trailing edge, as in a system list. [startInset] and
+/// [endInset] move its ends, [thickness] and [color] change how it is
+/// drawn, and [CNPopoverSeparatorStyle.none] removes the lines.
+///
+/// The dividers between the parts of the popover (the header, the gauges,
+/// the rows, the switches and the buttons) are not changed.
+///
+/// iOS only: on macOS the rows have no lines between them, as in a menu,
+/// and the Cupertino popup used off Apple platforms draws none either.
+@immutable
+class CNPopoverSeparatorStyle {
+  /// Creates a separator style. Every null value keeps the default.
+  const CNPopoverSeparatorStyle({
+    this.startInset,
+    this.endInset,
+    this.thickness,
+    this.color,
+  }) : visible = true,
+       assert(startInset == null || startInset >= 0),
+       assert(endInset == null || endInset >= 0),
+       assert(thickness == null || thickness > 0);
+
+  const CNPopoverSeparatorStyle._hidden()
+    : visible = false,
+      startInset = null,
+      endInset = null,
+      thickness = null,
+      color = null;
+
+  /// No lines between the rows or between the switches.
+  static const CNPopoverSeparatorStyle none = CNPopoverSeparatorStyle._hidden();
+
+  /// Lines from edge to edge of the popover.
+  static const CNPopoverSeparatorStyle fullWidth = CNPopoverSeparatorStyle(
+    startInset: 0,
+    endInset: 0,
+  );
+
+  /// Whether the lines are drawn.
+  final bool visible;
+
+  /// The space before the line, in points, on the leading side (the right
+  /// side in a right-to-left layout). Null lines it up with the rows' text.
+  final double? startInset;
+
+  /// The space after the line, in points, on the trailing side. Null is 0.
+  final double? endInset;
+
+  /// The line's thickness in points. Null is one pixel, the system's
+  /// hairline.
+  final double? thickness;
+
+  /// The line's colour. Null is the system separator colour, which follows
+  /// light and dark mode.
+  final Color? color;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CNPopoverSeparatorStyle &&
+      other.visible == visible &&
+      other.startInset == startInset &&
+      other.endInset == endInset &&
+      other.thickness == thickness &&
+      other.color == color;
+
+  @override
+  int get hashCode =>
+      Object.hash(visible, startInset, endInset, thickness, color);
+}
+
 /// A native popover anchored to a Flutter widget: a bubble with an arrow
 /// pointing at the widget, drawn by AppKit or UIKit, with Liquid Glass on
 /// macOS 26 and iOS 26.
@@ -406,6 +480,21 @@ class CNPopover {
   /// The Cupertino popup used off Apple platforms takes the font, the
   /// padding (in place of its own 12 points above and below) and
   /// [scrollToSelectedItem] too.
+  ///
+  /// [rowPadding] is the space inside each row, around its icon, text and
+  /// checkmark. Null keeps the default: 16 points at the sides and 8 above
+  /// and below on iOS, 8 and 4 on macOS. `start` and `end` follow the text
+  /// direction. Rows keep their minimum height (44 points on iOS, scaled
+  /// with Dynamic Type; 24 on macOS), so a smaller vertical padding does
+  /// not make them shorter than that. On iOS the default separators start
+  /// after the start padding, still lined up with the text.
+  ///
+  /// ## Separators
+  ///
+  /// [separatorStyle] sets the insets, thickness and colour of the lines
+  /// between the rows and between the switches, or removes them with
+  /// [CNPopoverSeparatorStyle.none]. Null keeps the system's lines. iOS
+  /// only (see [CNPopoverSeparatorStyle]).
   static Future<String?> show({
     required BuildContext context,
     required CNPopoverContent content,
@@ -421,6 +510,8 @@ class CNPopover {
     FontWeight? rowFontWeight,
     EdgeInsetsGeometry? contentPadding,
     bool scrollToSelectedItem = false,
+    EdgeInsetsGeometry? rowPadding,
+    CNPopoverSeparatorStyle? separatorStyle,
   }) async {
     assert(
       anchorKey == null || anchorRect == null,
@@ -444,6 +535,7 @@ class CNPopover {
         rowFontFamily: rowFontFamily,
         contentPadding: contentPadding,
         scrollToSelectedItem: scrollToSelectedItem,
+        rowPadding: rowPadding,
       );
     }
 
@@ -499,6 +591,8 @@ class CNPopover {
       contentPadding: contentPadding,
       textDirection: Directionality.maybeOf(context),
       scrollToSelectedItem: scrollToSelectedItem,
+      rowPadding: rowPadding,
+      separatorStyle: separatorStyle,
     );
     _watch(session);
 
@@ -530,6 +624,7 @@ class CNPopover {
         rowFontFamily: rowFontFamily,
         contentPadding: contentPadding,
         scrollToSelectedItem: scrollToSelectedItem,
+        rowPadding: rowPadding,
       );
     }
     return chosen;
@@ -670,6 +765,7 @@ class CNPopover {
     String? rowFontFamily,
     EdgeInsetsGeometry? contentPadding,
     bool scrollToSelectedItem = false,
+    EdgeInsetsGeometry? rowPadding,
   }) {
     final notifier = ValueNotifier<CNPopoverContent>(content);
     final session = _FallbackSession(notifier);
@@ -687,6 +783,7 @@ class CNPopover {
           rowFontFamily: rowFontFamily,
           contentPadding: contentPadding,
           scrollToSelectedItem: scrollToSelectedItem,
+          rowPadding: rowPadding,
         );
       },
     ).whenComplete(() {
@@ -867,6 +964,8 @@ Map<String, Object?> debugBuildPopoverPayload({
   EdgeInsetsGeometry? contentPadding,
   TextDirection? textDirection,
   bool scrollToSelectedItem = false,
+  EdgeInsetsGeometry? rowPadding,
+  CNPopoverSeparatorStyle? separatorStyle,
 }) {
   final rowFont = <String, Object?>{
     'family': ?rowFontFamily,
@@ -885,7 +984,32 @@ Map<String, Object?> debugBuildPopoverPayload({
     'contentPadding': ?_paddingMap(contentPadding, textDirection),
     if (textDirection != null) 'rtl': textDirection == TextDirection.rtl,
     if (scrollToSelectedItem) 'scrollToSelectedItem': true,
+    'rowPadding': ?_paddingMap(rowPadding, textDirection),
+    'separator': ?_separatorMap(separatorStyle, context),
   };
+}
+
+/// [style] for the native side: `hidden`, or the `start` and `end` insets,
+/// `thickness` and `color` (ARGB) that are set. Null for the default.
+Map<String, Object>? _separatorMap(
+  CNPopoverSeparatorStyle? style,
+  BuildContext? context,
+) {
+  if (style == null) return null;
+  if (!style.visible) return {'hidden': true};
+  final color = style.color;
+  final argb = color == null
+      ? null
+      : (context != null
+            ? resolveColorToArgb(color, context)
+            : color.toARGB32());
+  final map = <String, Object>{
+    'start': ?style.startInset,
+    'end': ?style.endInset,
+    'thickness': ?style.thickness,
+    'color': ?argb,
+  };
+  return map.isEmpty ? null : map;
 }
 
 /// [padding] as `top`, `bottom`, `start` and `end` in points, resolved for
@@ -917,6 +1041,7 @@ class _PopoverFallback extends StatefulWidget {
     this.rowFontFamily,
     this.contentPadding,
     this.scrollToSelectedItem = false,
+    this.rowPadding,
   });
 
   final ValueListenable<CNPopoverContent> content;
@@ -930,6 +1055,9 @@ class _PopoverFallback extends StatefulWidget {
 
   /// Opens scrolled to the first checked row (#223).
   final bool scrollToSelectedItem;
+
+  /// The space inside each row; null keeps the list tile's own.
+  final EdgeInsetsGeometry? rowPadding;
 
   @override
   State<_PopoverFallback> createState() => _PopoverFallbackState();
@@ -1028,6 +1156,7 @@ class _PopoverFallbackState extends State<_PopoverFallback> {
                       key: i == firstChecked ? _checkedRow : null,
                       selected: row.checked,
                       child: CupertinoListTile(
+                        padding: widget.rowPadding,
                         title: Text(row.item.title, style: widget.rowStyle),
                         subtitle: row.item.subtitle == null
                             ? null

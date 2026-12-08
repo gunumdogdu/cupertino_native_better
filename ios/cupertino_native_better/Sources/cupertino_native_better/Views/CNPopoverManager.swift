@@ -672,6 +672,7 @@ struct CNPopoverBody: View {
 
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 44
     @ScaledMetric(relativeTo: .body) private var iconSide: CGFloat = 28
+    @Environment(\.displayScale) private var displayScale
 
     private var hasHeader: Bool { content.title != nil || content.message != nil }
 
@@ -762,8 +763,8 @@ struct CNPopoverBody: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(content.rows.indices, id: \.self) { i in
                 let row = content.rows[i]
-                if i > 0 {
-                    Divider().padding(.leading, textInset)
+                if i > 0 && !layout.separator.hidden {
+                    separatorLine(defaultStart: textInset)
                 }
                 Group {
                     if row.readOnly {
@@ -786,11 +787,34 @@ struct CNPopoverBody: View {
         }
     }
 
-    /// Where a row's text starts: after the leading icon, when any row has
-    /// one, so the separators line up with the text.
+    /// Where a row's text starts: after the row's start padding and the
+    /// leading icon, when any row has one, so the separators line up with
+    /// the text.
     private var textInset: CGFloat {
         let anyLeading = content.rows.contains { $0.item.image != nil || $0.item.symbol != nil }
-        return anyLeading ? 16 + iconSide + 12 : 16
+        let start = layout.rowPadding.leading
+        return anyLeading ? start + iconSide + 12 : start
+    }
+
+    /// A line between two rows or two switches: the system `Divider`, or a
+    /// line of the `separatorStyle`'s thickness and colour.
+    @ViewBuilder
+    private func separatorLine(defaultStart: CGFloat) -> some View {
+        let style = layout.separator
+        let start = style.start ?? defaultStart
+        let end = style.end ?? 0
+        if style.thickness == nil && style.color == nil {
+            Divider()
+                .padding(.leading, start)
+                .padding(.trailing, end)
+        } else {
+            Rectangle()
+                .fill(style.color ?? Color(uiColor: .separator))
+                .frame(height: style.thickness ?? 1 / displayScale)
+                .padding(.leading, start)
+                .padding(.trailing, end)
+                .accessibilityHidden(true)
+        }
     }
 
     private func rowLabel(_ row: CNPopoverConfig.Row) -> some View {
@@ -846,8 +870,7 @@ struct CNPopoverBody: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(layout.rowPadding)
         .frame(minHeight: rowHeight)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -873,8 +896,8 @@ struct CNPopoverBody: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(content.toggles.indices, id: \.self) { i in
                 let item = content.toggles[i]
-                if i > 0 {
-                    Divider().padding(.leading, 16)
+                if i > 0 && !layout.separator.hidden {
+                    separatorLine(defaultStart: 16)
                 }
                 SwiftUI.Toggle(isOn: toggle(i)) {
                     HStack(spacing: 12) {
@@ -970,7 +993,8 @@ private struct CNPopoverRowBody: View {
 // MARK: - Row font, padding, direction and initial scroll (#223)
 
 /// The `show` options that shape the rows: `rowFont` (family, size, weight),
-/// `contentPadding`, `rtl` and `scrollToSelectedItem`. They stay for the
+/// `contentPadding`, `rowPadding`, `separator` (iOS), `rtl` and
+/// `scrollToSelectedItem`. They stay for the
 /// popover's life; `update` changes only the content.
 struct CNPopoverLayout {
     /// The rows' title font, or nil for `.body`.
@@ -980,6 +1004,10 @@ struct CNPopoverLayout {
     var trailingFont: Font?
     /// Space around the whole content.
     var padding = EdgeInsets()
+    /// Space inside each row, around its icon, text and checkmark.
+    var rowPadding = EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)
+    /// The lines between the rows and between the switches.
+    var separator = CNPopoverSeparator()
     /// Right to left from Dart's `Directionality`; nil keeps the system's.
     var rtl: Bool?
     var scrollToSelectedItem = false
@@ -1002,6 +1030,11 @@ struct CNPopoverLayout {
             func v(_ key: String) -> CGFloat { CGFloat((p[key] as? NSNumber)?.doubleValue ?? 0) }
             padding = EdgeInsets(top: v("top"), leading: v("start"), bottom: v("bottom"), trailing: v("end"))
         }
+        if let p = args["rowPadding"] as? [String: Any] {
+            func v(_ key: String) -> CGFloat { CGFloat((p[key] as? NSNumber)?.doubleValue ?? 0) }
+            rowPadding = EdgeInsets(top: v("top"), leading: v("start"), bottom: v("bottom"), trailing: v("end"))
+        }
+        separator = CNPopoverSeparator(dict: args["separator"] as? [String: Any])
         rtl = args["rtl"] as? Bool
         scrollToSelectedItem = args["scrollToSelectedItem"] as? Bool ?? false
     }
@@ -1037,5 +1070,28 @@ struct CNPopoverLayout {
         case .black: return .black
         default: return .regular
         }
+    }
+}
+
+// MARK: - Separator style
+
+/// `separatorStyle` from `show`: hidden, or the insets, thickness and colour
+/// that are set. Nil values keep the system's line.
+struct CNPopoverSeparator {
+    var hidden = false
+    var start: CGFloat?
+    var end: CGFloat?
+    var thickness: CGFloat?
+    var color: Color?
+
+    init() {}
+
+    init(dict: [String: Any]?) {
+        guard let dict else { return }
+        hidden = dict["hidden"] as? Bool ?? false
+        start = (dict["start"] as? NSNumber).map { CGFloat($0.doubleValue) }
+        end = (dict["end"] as? NSNumber).map { CGFloat($0.doubleValue) }
+        thickness = (dict["thickness"] as? NSNumber).map { CGFloat($0.doubleValue) }
+        color = (dict["color"] as? NSNumber).map { Color(uiColor: ImageUtils.colorFromARGB($0.intValue)) }
     }
 }

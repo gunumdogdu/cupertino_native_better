@@ -748,8 +748,7 @@ struct CNPopoverBody: View {
           .accessibilityHidden(true)
       }
     }
-    .padding(.horizontal, 8)
-    .padding(.vertical, 4)
+    .padding(layout.rowPadding)
     .frame(minHeight: 24)
     .contentShape(Rectangle())
     .opacity(row.enabled ? 1 : 0.4)
@@ -880,7 +879,8 @@ private struct CNPopoverRowHighlight: View {
 // MARK: - Row font, padding, direction and initial scroll (#223)
 
 /// The `show` options that shape the rows: `rowFont` (family, size, weight),
-/// `contentPadding`, `rtl` and `scrollToSelectedItem`. They stay for the
+/// `contentPadding`, `rowPadding`, `separator` (iOS), `rtl` and
+/// `scrollToSelectedItem`. They stay for the
 /// popover's life; `update` changes only the content.
 struct CNPopoverLayout {
   /// The rows' title font, or nil for the system's.
@@ -890,6 +890,8 @@ struct CNPopoverLayout {
   var trailingFont: Font?
   /// Space around the whole content.
   var padding = EdgeInsets()
+  /// Space inside each row, around its checkmark, icon and text.
+  var rowPadding = EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8)
   /// Right to left from Dart's `Directionality`; nil keeps the system's.
   var rtl: Bool?
   var scrollToSelectedItem = false
@@ -911,6 +913,10 @@ struct CNPopoverLayout {
     if let p = args["contentPadding"] as? [String: Any] {
       func v(_ key: String) -> CGFloat { CGFloat((p[key] as? NSNumber)?.doubleValue ?? 0) }
       padding = EdgeInsets(top: v("top"), leading: v("start"), bottom: v("bottom"), trailing: v("end"))
+    }
+    if let p = args["rowPadding"] as? [String: Any] {
+      func v(_ key: String) -> CGFloat { CGFloat((p[key] as? NSNumber)?.doubleValue ?? 0) }
+      rowPadding = EdgeInsets(top: v("top"), leading: v("start"), bottom: v("bottom"), trailing: v("end"))
     }
     rtl = args["rtl"] as? Bool
     scrollToSelectedItem = args["scrollToSelectedItem"] as? Bool ?? false
