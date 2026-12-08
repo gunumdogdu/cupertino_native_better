@@ -28,8 +28,11 @@ import 'package:flutter/cupertino.dart';
 ///
 /// The switch sets `rowPadding: EdgeInsetsDirectional.symmetric(
 /// horizontal: 28, vertical: 14)`; the default lines then start at 28, still
-/// under the text. With `autoCycle` the popover opens by itself for each
-/// style, then with the row padding, then right to left, printing
+/// under the text. The second switch styles row titles through `CNListItem`:
+/// the checked year 17 pt semibold purple, 2023 at 22 pt, the rest as they
+/// are. With `autoCycle` the popover opens by itself for each
+/// style, then with the row padding, then right to left, then with the
+/// title styles, printing
 /// `CNB_SHOT <step>` while each is open.
 class Issue233PopoverSeparatorStyleTestPage extends StatefulWidget {
   const Issue233PopoverSeparatorStyleTestPage({
@@ -51,6 +54,7 @@ class _Issue233PopoverSeparatorStyleTestPageState
   final GlobalKey _field = GlobalKey();
   _Style _style = _Style.system;
   bool _rowPadding = false;
+  bool _titleStyle = false;
   bool _rtl = false;
   int _selected = 2020;
   String _status = '—';
@@ -71,11 +75,13 @@ class _Issue233PopoverSeparatorStyleTestPageState
       _Style style, {
       bool rowPadding = false,
       bool rtl = false,
+      bool titleStyle = false,
     }) async {
       setState(() {
         _style = style;
         _rowPadding = rowPadding;
         _rtl = rtl;
+        _titleStyle = titleStyle;
       });
       await Future<void>.delayed(const Duration(milliseconds: 600));
       if (!mounted) return;
@@ -99,6 +105,7 @@ class _Issue233PopoverSeparatorStyleTestPageState
       rowPadding: true,
       rtl: true,
     );
+    await step('title_style', _Style.full, titleStyle: true);
     debugPrint('CNB_SHOT done');
   }
 
@@ -130,7 +137,22 @@ class _Issue233PopoverSeparatorStyleTestPageState
           for (final y in _years)
             CNPopoverRow(
               id: '$y',
-              item: CNListItem(title: '$y'),
+              item: CNListItem(
+                title: '$y',
+                titleFontSize: !_titleStyle
+                    ? null
+                    : y == _selected
+                    ? 17
+                    : y == 2023
+                    ? 22
+                    : null,
+                titleFontWeight: _titleStyle && y == _selected
+                    ? FontWeight.w600
+                    : null,
+                titleColor: _titleStyle && y == _selected
+                    ? const Color(0xFF990099)
+                    : null,
+              ),
               checked: y == _selected,
             ),
         ],
@@ -179,6 +201,13 @@ class _Issue233PopoverSeparatorStyleTestPageState
                     trailing: CupertinoSwitch(
                       value: _rowPadding,
                       onChanged: (v) => setState(() => _rowPadding = v),
+                    ),
+                  ),
+                  CupertinoListTile(
+                    title: const Text('Row title styles'),
+                    trailing: CupertinoSwitch(
+                      value: _titleStyle,
+                      onChanged: (v) => setState(() => _titleStyle = v),
                     ),
                   ),
                   CupertinoListTile(

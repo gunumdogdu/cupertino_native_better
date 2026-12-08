@@ -918,6 +918,12 @@ Map<String, Object?> debugEncodePopoverContent(
                 ? resolveColorToArgb(icon.color, context)
                 : icon.color!.toARGB32(),
         },
+        'titleSize': ?row.item.titleFontSize,
+        'titleWeight': ?row.item.titleFontWeight?.value,
+        if (row.item.titleColor != null)
+          'titleColor': context != null && context.mounted
+              ? resolveColorToArgb(row.item.titleColor, context)
+              : row.item.titleColor!.toARGB32(),
         'enabled': row.enabled,
         if (row.readOnly) 'readOnly': true,
       },
@@ -1157,7 +1163,15 @@ class _PopoverFallbackState extends State<_PopoverFallback> {
                       selected: row.checked,
                       child: CupertinoListTile(
                         padding: widget.rowPadding,
-                        title: Text(row.item.title, style: widget.rowStyle),
+                        title: Text(
+                          row.item.title,
+                          style: (widget.rowStyle ?? const TextStyle())
+                              .copyWith(
+                                fontSize: row.item.titleFontSize,
+                                fontWeight: row.item.titleFontWeight,
+                                color: row.item.titleColor,
+                              ),
+                        ),
                         subtitle: row.item.subtitle == null
                             ? null
                             : Text(row.item.subtitle!, style: detailStyle),

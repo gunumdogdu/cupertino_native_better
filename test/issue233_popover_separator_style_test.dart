@@ -138,6 +138,52 @@ void main() {
     });
   });
 
+  group('row title style payload (#233)', () {
+    Map<String, Object?> row(CNListItem item) {
+      final content = debugEncodePopoverContent(
+        CNPopoverContent(
+          rows: [CNPopoverRow(id: 'a', item: item)],
+        ),
+      );
+      return (content['rows']! as List).single as Map<String, Object?>;
+    }
+
+    test('carries the title size, weight and colour', () {
+      final encoded = row(
+        const CNListItem(
+          title: 'A',
+          titleFontSize: 15,
+          titleFontWeight: FontWeight.w600,
+          titleColor: Color(0xFF990099),
+        ),
+      );
+      expect(encoded['titleSize'], 15.0);
+      expect(encoded['titleWeight'], 600);
+      expect(encoded['titleColor'], 0xFF990099);
+    });
+
+    test('is left out when unset', () {
+      final encoded = row(const CNListItem(title: 'A'));
+      expect(encoded.containsKey('titleSize'), isFalse);
+      expect(encoded.containsKey('titleWeight'), isFalse);
+      expect(encoded.containsKey('titleColor'), isFalse);
+    });
+
+    test('sends only what is set', () {
+      final encoded = row(const CNListItem(title: 'A', titleFontSize: 20));
+      expect(encoded['titleSize'], 20.0);
+      expect(encoded.containsKey('titleWeight'), isFalse);
+      expect(encoded.containsKey('titleColor'), isFalse);
+    });
+
+    test('rejects a size that is not positive', () {
+      expect(
+        () => CNListItem(title: 'A', titleFontSize: 0),
+        throwsAssertionError,
+      );
+    });
+  });
+
   group('CNPopover.show', () {
     const channel = MethodChannel('cn_popover');
     late List<MethodCall> calls;
@@ -214,6 +260,50 @@ void main() {
       );
       expect(tiles, hasLength(2));
       expect(tiles.every((t) => t.padding == padding), isTrue);
+      Navigator.of(tester.element(find.text('A'))).pop();
+      await tester.pumpAndSettle();
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('the fallback popup takes the row title style', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: Center(child: SizedBox(key: key, width: 40, height: 40)),
+        ),
+      );
+      unawaited(
+        CNPopover.show(
+          context: key.currentContext!,
+          rowFontSize: 13,
+          content: const CNPopoverContent(
+            rows: [
+              CNPopoverRow(
+                id: 'a',
+                item: CNListItem(
+                  title: 'A',
+                  titleFontSize: 18,
+                  titleFontWeight: FontWeight.w700,
+                  titleColor: Color(0xFF990099),
+                ),
+              ),
+              CNPopoverRow(
+                id: 'b',
+                item: CNListItem(title: 'B'),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final styled = tester.widget<Text>(find.text('A')).style!;
+      expect(styled.fontSize, 18);
+      expect(styled.fontWeight, FontWeight.w700);
+      expect(styled.color, const Color(0xFF990099));
+      final plain = tester.widget<Text>(find.text('B')).style!;
+      expect(plain.fontSize, 13);
+      expect(plain.color, isNull);
       Navigator.of(tester.element(find.text('A'))).pop();
       await tester.pumpAndSettle();
       debugDefaultTargetPlatformOverride = null;

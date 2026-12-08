@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 import 'sf_symbol.dart';
 
 /// A single row in a [CNNativeList].
@@ -28,6 +30,21 @@ class CNListItem {
   /// Whether to show a trailing chevron.
   final bool showChevron;
 
+  /// The title's size in logical pixels, or null for the list's own.
+  ///
+  /// Shown by `CNPopover` rows, over `rowFontSize`.
+  final double? titleFontSize;
+
+  /// The title's weight, or null for the list's own.
+  ///
+  /// Shown by `CNPopover` rows, over `rowFontWeight`.
+  final FontWeight? titleFontWeight;
+
+  /// The title's colour, or null for the system label colour.
+  ///
+  /// Shown by `CNPopover` rows. A disabled row still looks disabled.
+  final Color? titleColor;
+
   /// Creates a row for a [CNNativeList].
   const CNListItem({
     required this.title,
@@ -36,7 +53,10 @@ class CNListItem {
     this.leadingImage,
     this.trailingText,
     this.showChevron = false,
-  });
+    this.titleFontSize,
+    this.titleFontWeight,
+    this.titleColor,
+  }) : assert(titleFontSize == null || titleFontSize > 0);
 }
 
 /// A natively-rendered, scrollable list used as the content of a tab.

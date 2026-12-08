@@ -376,6 +376,11 @@ struct CNPopoverConfig {
         var checkedSymbolSize: CGFloat? = nil
         var checkedSymbolColor: Color? = nil
         var checkedSymbolWeight: String? = nil
+        /// The title's own size, weight (Flutter's 100...900) and colour
+        /// from `CNListItem`, over the popover's `rowFont`.
+        var titleSize: CGFloat? = nil
+        var titleWeight: Int? = nil
+        var titleColor: Color? = nil
         let enabled: Bool
         /// Shows information only: not a button, never closes the popover
         /// (#129).
@@ -431,6 +436,9 @@ struct CNPopoverConfig {
                     checkedSymbolSize: (raw["checkedSymbolSize"] as? NSNumber).map { CGFloat(truncating: $0) },
                     checkedSymbolColor: (raw["checkedSymbolColor"] as? NSNumber).map { Color(uiColor: ImageUtils.colorFromARGB($0.intValue)) },
                     checkedSymbolWeight: raw["checkedSymbolWeight"] as? String,
+                    titleSize: (raw["titleSize"] as? NSNumber).map { CGFloat(truncating: $0) },
+                    titleWeight: (raw["titleWeight"] as? NSNumber)?.intValue,
+                    titleColor: (raw["titleColor"] as? NSNumber).map { Color(uiColor: ImageUtils.colorFromARGB($0.intValue)) },
                     enabled: raw["enabled"] as? Bool ?? true,
                     readOnly: raw["readOnly"] as? Bool ?? false)
             }
@@ -839,8 +847,9 @@ struct CNPopoverBody: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.item.title)
-                    .font(layout.titleFont ?? .body)
-                    .foregroundStyle(primary)
+                    .font(layout.titleFont(for: row) ?? .body)
+                    .foregroundStyle(row.enabled && row.titleColor != nil
+                                     ? SwiftUI.AnyShapeStyle(row.titleColor!) : SwiftUI.AnyShapeStyle(primary))
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle = row.item.subtitle {
                     Text(subtitle)
@@ -999,6 +1008,10 @@ private struct CNPopoverRowBody: View {
 struct CNPopoverLayout {
     /// The rows' title font, or nil for `.body`.
     var titleFont: Font?
+    /// The `rowFont` parts, for a row that sets its own title size or weight.
+    private var titleFamily: String?
+    private var titleSize: CGFloat?
+    private var titleWeight: UIFont.Weight?
     /// Subtitles and trailing text: the family at their own sizes.
     var subtitleFont: Font?
     var trailingFont: Font?
@@ -1019,6 +1032,9 @@ struct CNPopoverLayout {
             let family = (font["family"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             let size = (font["size"] as? NSNumber).map { CGFloat($0.doubleValue) }
             let weight = CNFontResolver.weight(fromFlutterValue: (font["weight"] as? NSNumber)?.intValue)
+            titleFamily = family
+            titleSize = size
+            titleWeight = weight
             titleFont = Self.font(family: family, size: size ?? 17, weight: weight, style: .body,
                                   sized: size != nil)
             if let family {
@@ -1037,6 +1053,16 @@ struct CNPopoverLayout {
         separator = CNPopoverSeparator(dict: args["separator"] as? [String: Any])
         rtl = args["rtl"] as? Bool
         scrollToSelectedItem = args["scrollToSelectedItem"] as? Bool ?? false
+    }
+
+    /// The title font of [row]: `rowFont` with the row's own size and weight
+    /// over it, or `titleFont` when the row sets neither.
+    func titleFont(for row: CNPopoverConfig.Row) -> Font? {
+        guard row.titleSize != nil || row.titleWeight != nil else { return titleFont }
+        let size = row.titleSize ?? titleSize
+        let weight = row.titleWeight.flatMap { CNFontResolver.weight(fromFlutterValue: $0) } ?? titleWeight
+        return Self.font(family: titleFamily, size: size ?? 17, weight: weight, style: .body,
+                         sized: size != nil)
     }
 
     /// [family] (a pubspec or system family) at [size] and [weight], scaled
