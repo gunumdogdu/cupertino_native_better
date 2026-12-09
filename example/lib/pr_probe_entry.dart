@@ -314,6 +314,9 @@ import 'demos/issue233_popover_separator_style_test.dart';
 import 'demos/issue226_foldable_cold_start_test.dart';
 import 'demos/issue227_tab_rail_press_labels_test.dart';
 import 'demos/issue229_glass_glow_seam_test.dart';
+import 'demos/issue235_glass_group_symbol_size_test.dart';
+import 'demos/issue237_alert_rtl_first_frame_test.dart';
+import 'demos/issue239_glass_outset_rtl_push_test.dart';
 import 'demos/issue136_tab_bar_measure_search_test.dart';
 import 'demos/issue137_slider_seek_test.dart';
 import 'demos/issue138_context_menu_preview_test.dart';
@@ -497,6 +500,18 @@ class _ProbeApp extends StatelessWidget {
       return const Issue227TabRailPressLabelsTestPage(
         initialLabels: bool.fromEnvironment('LABELS', defaultValue: true),
       );
+    }
+    if (_probe == 'issue235') {
+      return const Issue235GlassGroupSymbolSizeTestPage();
+    }
+    if (_probe == 'issue237') {
+      return Issue237AlertRtlFirstFrameTestPage(
+        auto: _auto,
+        sheet: _scenario == 'sheet',
+      );
+    }
+    if (_probe == 'issue239') {
+      return const Issue239GlassOutsetRtlPushTestPage(auto: _auto);
     }
     if (_probe == 'issue229') {
       return Issue229GlassGlowSeamTestPage(

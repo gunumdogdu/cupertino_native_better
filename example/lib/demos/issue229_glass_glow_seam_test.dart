@@ -40,7 +40,7 @@ class Issue229GlassGlowSeamTestPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (scenario) {
       'touch' => _TouchScenario(interactive: interactive),
-      'clip' => const _ClipScenario(),
+      'clip' => _ClipScenario(auto: auto),
       _ => _SeamScenario(auto: auto),
     };
   }
@@ -345,8 +345,53 @@ class _TouchScenarioState extends State<_TouchScenario> {
 
 // ---------------------------------------------------------------- clip
 
-class _ClipScenario extends StatelessWidget {
-  const _ClipScenario();
+class _ClipScenario extends StatefulWidget {
+  const _ClipScenario({required this.auto});
+
+  /// Scrolls the chip list slowly back and forth, so screenshots catch the
+  /// chips moving past the screen's edges.
+  final bool auto;
+
+  @override
+  State<_ClipScenario> createState() => _ClipScenarioState();
+}
+
+class _ClipScenarioState extends State<_ClipScenario> {
+  final _controller = ScrollController();
+  bool _running = true;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.auto) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _sweep());
+    }
+  }
+
+  Future<void> _sweep() async {
+    await Future<void>.delayed(const Duration(seconds: 1));
+    while (_running && mounted && _controller.hasClients) {
+      final max = _controller.position.maxScrollExtent;
+      await _controller.animateTo(
+        max,
+        duration: const Duration(seconds: 8),
+        curve: Curves.linear,
+      );
+      if (!_running || !mounted) return;
+      await _controller.animateTo(
+        0,
+        duration: const Duration(seconds: 8),
+        curve: Curves.linear,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _running = false;
+    _controller.dispose();
+    super.dispose();
+  }
 
   static Widget _chip(String text) => LiquidGlassContainer(
     config: const LiquidGlassConfig(shape: CNGlassEffectShape.capsule),
@@ -374,10 +419,22 @@ class _ClipScenario extends StatelessWidget {
               color: const Color(0xFF303030),
               height: 64,
               child: ListView(
+                controller: _controller,
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.all(8),
                 children: [
-                  for (final t in ['Alpha', 'Beta', 'Gamma', 'Delta'])
+                  for (final t in [
+                    'Alpha',
+                    'Beta',
+                    'Gamma',
+                    'Delta',
+                    'Epsilon',
+                    'Zeta',
+                    'Eta',
+                    'Theta',
+                    'Iota',
+                    'Kappa',
+                  ])
                     Padding(
                       padding: const EdgeInsets.only(right: 10),
                       child: Center(child: _chip(t)),

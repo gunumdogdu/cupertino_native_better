@@ -75,6 +75,9 @@ import 'demos/issue144_alert_font_rtl_test.dart';
 import 'demos/issue146_tab_rail_pushed_page_test.dart';
 import 'demos/issue227_tab_rail_press_labels_test.dart';
 import 'demos/issue229_glass_glow_seam_test.dart';
+import 'demos/issue235_glass_group_symbol_size_test.dart';
+import 'demos/issue237_alert_rtl_first_frame_test.dart';
+import 'demos/issue239_glass_outset_rtl_push_test.dart';
 import 'demos/issue147_popup_label_change_test.dart';
 import 'demos/issue149_glass_button_under_sheet_test.dart';
 import 'demos/issue156_glass_button_package_sheet_test.dart';
@@ -1460,6 +1463,51 @@ class HomePage extends StatelessWidget {
                         builder: (_) => const Issue229GlassGlowSeamTestPage(
                           scenario: 'touch',
                         ),
+                      ),
+                    );
+                  },
+                ),
+                CupertinoListTile(
+                  title: Text('#235: Group symbols at CNButton size'),
+                  leading: CNIcon(
+                    symbol: CNSymbol('textformat.size', color: accentColor),
+                  ),
+                  trailing: CupertinoListTileChevron(),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      CupertinoPageRoute(
+                        builder: (_) =>
+                            const Issue235GlassGroupSymbolSizeTestPage(),
+                      ),
+                    );
+                  },
+                ),
+                CupertinoListTile(
+                  title: Text('#237: Right-to-left alert'),
+                  leading: CNIcon(
+                    symbol: CNSymbol('text.alignright', color: accentColor),
+                  ),
+                  trailing: CupertinoListTileChevron(),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      CupertinoPageRoute(
+                        builder: (_) =>
+                            const Issue237AlertRtlFirstFrameTestPage(),
+                      ),
+                    );
+                  },
+                ),
+                CupertinoListTile(
+                  title: Text('#239: Right-to-left push over glass'),
+                  leading: CNIcon(
+                    symbol: CNSymbol('arrow.left.square', color: accentColor),
+                  ),
+                  trailing: CupertinoListTileChevron(),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      CupertinoPageRoute(
+                        builder: (_) =>
+                            const Issue239GlassOutsetRtlPushTestPage(),
                       ),
                     );
                   },
