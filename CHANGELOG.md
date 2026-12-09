@@ -1,3 +1,32 @@
+## 2.21.0
+
+> `CNPopover` can style the lines between its rows, set the space inside each row and style a row's title (#233). A right-to-left app no longer shows a band across a page pushed over a `LiquidGlassContainer` near the screen's edge, a regression in 2.20.1 (#239). On iOS, `CNGlassButtonGroup` draws SF Symbols at the same size as `CNButton` (#235), and a right-to-left `CNAlert` or `CNActionSheet` is right to left from its first frame (#237).
+
+### Added — row separators, row padding and row title styles in `CNPopover` (#233)
+- **Separators.** `CNPopover.show(separatorStyle:)` sets the lines between the rows and between the switches: `CNPopoverSeparatorStyle(startInset:, endInset:, thickness:, color:)`, `CNPopoverSeparatorStyle.fullWidth` from edge to edge, or `CNPopoverSeparatorStyle.none` for no lines. Every value left null keeps the system's line, so `null` looks exactly as before. The dividers between the popover's parts don't change. iOS only: on macOS the rows have no lines between them, as in a menu.
+- **Row padding.** `rowPadding` sets the space inside each row, with `start` and `end` following the text direction. Rows keep their minimum height, and the default lines still start under the text. On iOS, macOS and the Cupertino fallback.
+- **Row title styles.** A row's `CNListItem` can set `titleFontSize`, `titleFontWeight` and `titleColor`, over the popover's `rowFont…` values. A disabled row still looks disabled. `CNNativeSheet` and `CNNativeList` ignore them.
+
+### Fixed — a band across a page pushed over glass in a right-to-left app (#239)
+- **The bug.** Since 2.20.1, in a right-to-left app, a strip of the top page's background, as wide as the glass's room to the screen's edge, covered the content it paints after its own native views. That happened while a page was pushed over, or popped from, a page with a `LiquidGlassContainer` less than 24 points from its side edges.
+- **Why.** 2.20.1 made the glass's native view reach 24 points past the glass, to keep its glow under later Flutter content (#229). Next to the screen's edge, the view reached past its page. During a right-to-left transition the page under it sits to the right, so the view lay over the page on top, and the engine's layers for that page no longer lined up.
+- **The fix.** On iOS, the view reaches left and right only as far as the page's edge, measured in the page's own layout, so a page sliding in or aside measures the same. Past the page's edge the glow is off-screen at rest, so nothing visible changes. Top and bottom keep the full 24 points.
+- **Checked.** On the iPhone 17 Pro (iOS 26.2) and iPhone 17 (iOS 27.0) simulators, 2.20.1 showed the band in 18 and 22 of 70 frames of a repeated push and pop. Now it shows in none. Glass chips scrolling past the screen's edges stay centred on their content.
+
+### Fixed — `CNGlassButtonGroup` drew SF Symbols smaller than `CNButton` (#235)
+- **The bug.** On iOS, the same `CNSymbol.size` drew a glyph about 1.3 times smaller in a `CNGlassButtonGroup` button than in a `CNButton`.
+- **Why.** A `CNButton` is a UIKit button, which draws symbols at the large scale. The group's buttons are SwiftUI, which draws them at the medium scale.
+- **The fix.** The group's symbols now draw at the large scale, centred as a UIKit button centres them. **Group icons are about 1.3 times larger than before at the same size;** to keep the old look, use about three quarters of the old size. The icon keeps its layout box, so the larger glyph draws into the button's padding. An icon-only group button is now square, its side the icon plus its larger padding pair and never below `minHeight`, so a round one is a circle. macOS is unchanged: there `CNButton` and the group already draw symbols the same way.
+
+### Fixed — a right-to-left `CNAlert` could first appear left to right (#237)
+- **The bug.** On a physical iPhone on iOS 27, a right-to-left `CNAlert` first appeared left to right and switched to right to left at the first touch. We couldn't reproduce it on the iOS 27.0 and 27.1 simulators, where it was right to left from the first frame.
+- **The fix.** The alert and the action sheet apply their direction again as they appear, to every view in them except text fields. Checked on a physical iOS 27 iPhone by the reporter, and on the iOS 27.0 simulator for both the alert and the action sheet: right to left from the first frame, as before.
+
+### Fixed — internal
+- A module-wide `AnyShapeStyle` type in the iOS code hid SwiftUI's own and recursed when used. It is gone. No visible change.
+
+Thanks to @Ashhad08 for all four reports and their fixes (#234, #236, #238, #240).
+
 ## 2.20.1
 
 > Flutter content painted after a `LiquidGlassContainer`, like a snack bar sliding through it, is no longer lighter just past the glass's edge on iOS (#229). The glass no longer takes the taps meant for the native controls under it.

@@ -107,7 +107,7 @@
 
 ```yaml
 dependencies:
-  cupertino_native_better: ^2.20.1
+  cupertino_native_better: ^2.21.0
 ```
 
 The deployment targets are iOS&nbsp;15.0 and macOS&nbsp;12.0. Liquid Glass needs iOS&nbsp;26 or macOS&nbsp;26. Below iOS&nbsp;26 the widgets fall back to Cupertino widgets; on macOS they stay AppKit controls on every version. See [Platform Fallbacks](#platform-fallbacks).
@@ -464,6 +464,8 @@ CNGlassButtonGroup(
 
 On macOS, `CNButton` and `CNPopupMenuButton` are AppKit buttons on every version: an icon-only button is a circle, a button with a title a capsule. On macOS&nbsp;26 the glass styles use AppKit's glass bezel, and `clearGlass` is a borderless button in a clear `NSGlassEffectView`; before macOS&nbsp;26 the buttons are push buttons, filled with the tint for the prominent styles. `CNGlassButtonGroup` is Liquid Glass on macOS&nbsp;26, with badges and menus, and a row of native buttons before that. Image assets, SVGs and custom icons draw in both.
 
+An SF Symbol draws at the same size in a `CNGlassButtonGroup` button as in a `CNButton` with the same `CNSymbol.size` (2.21, #235).
+
 AppKit glass takes its look from the window's light or dark appearance, not from what is behind it. Over a photo, set the label and icon colours yourself:
 
 ```dart
@@ -626,6 +628,21 @@ await CNPopover.show(
   content: CNPopoverContent(rows: [
     for (final y in years)
       CNPopoverRow(id: '$y', item: CNListItem(title: '$y'), checked: y == selected),
+  ]),
+);
+```
+
+The lines between the rows and the space inside each row can match your own lists too (2.21, #233). `separatorStyle` takes `CNPopoverSeparatorStyle(startInset:, endInset:, thickness:, color:)`, `.fullWidth` or `.none` (iOS), `rowPadding` sets the space inside each row, and a row's `CNListItem` can set its own `titleFontSize`, `titleFontWeight` and `titleColor`:
+
+```dart
+await CNPopover.show(
+  context: fieldKey.currentContext!,
+  anchorKey: fieldKey,
+  separatorStyle: const CNPopoverSeparatorStyle(startInset: 24, endInset: 24),
+  rowPadding: const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 12),
+  content: CNPopoverContent(rows: [
+    CNPopoverRow(id: 'new', item: const CNListItem(title: 'New', titleColor: CupertinoColors.systemPurple)),
+    CNPopoverRow(id: 'open', item: const CNListItem(title: 'Open')),
   ]),
 );
 ```
@@ -2169,7 +2186,7 @@ addTearDown(PlatformVersion.reset);
    cupertino_native_plus: ^x.x.x
 
    # After
-   cupertino_native_better: ^2.20.1
+   cupertino_native_better: ^2.21.0
    ```
 
 2. Update imports:
