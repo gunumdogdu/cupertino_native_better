@@ -43,6 +43,44 @@ struct GlassButtonSwiftUI: View {
   /// is white, as on `prominentGlass` and the UIKit path.
   private var isProminentClear: Bool { style == "prominentClearGlass" }
 
+  /// The side of an icon-only button: the icon plus its larger padding pair,
+  /// and never below minHeight.
+  private var iconOnlySide: CGFloat {
+    let p = config.padding
+    let padding = max(p.leading + p.trailing, p.top + p.bottom)
+    return max(config.minHeight, iconSize + padding)
+  }
+
+  /// A UIButton centres a symbol by its alignment rect, so a symbol with
+  /// content outside it (the arrow of `square.and.arrow.up`) sits off its
+  /// bounds' centre. SwiftUI centres the bounds; this moves the glyph to
+  /// where a CNButton draws it.
+  private func symbolAlignmentOffset(_ name: String) -> CGSize {
+    let config = UIImage.SymbolConfiguration(
+      pointSize: iconSize, weight: uiSymbolWeight, scale: .large)
+    guard let image = UIImage(systemName: name, withConfiguration: config) else {
+      return .zero
+    }
+    let insets = image.alignmentRectInsets
+    return CGSize(
+      width: (insets.right - insets.left) / 2,
+      height: (insets.bottom - insets.top) / 2)
+  }
+
+  private var uiSymbolWeight: UIImage.SymbolWeight {
+    switch iconWeight {
+    case .ultraLight?: return .ultraLight
+    case .thin?: return .thin
+    case .light?: return .light
+    case .medium?: return .medium
+    case .semibold?: return .semibold
+    case .bold?: return .bold
+    case .heavy?: return .heavy
+    case .black?: return .black
+    default: return .regular
+    }
+  }
+
   var body: some View {
     Button(action: onPressed) {
       HStack(spacing: config.spacing) {
@@ -54,9 +92,18 @@ struct GlassButtonSwiftUI: View {
             .frame(width: iconSize, height: iconSize)
             .foregroundColor(effectiveIconColor)
         } else if let iconName = iconName {
+          // A UIButton draws symbols at the large scale; SwiftUI defaults to
+          // medium, which made these icons ~1.3x smaller than a CNButton's at
+          // the same size (#235).
+          // The layout box stays iconSize, so the button keeps the size the
+          // Dart side and the badge estimate expect; the larger glyph is
+          // centred and draws into the padding.
           Image(systemName: iconName)
             .font(.system(size: iconSize, weight: iconWeight ?? .regular))
+            .imageScale(.large)
             .foregroundColor(effectiveIconColor)
+            .offset(symbolAlignmentOffset(iconName))
+            .frame(width: iconSize, height: iconSize)
         }
 
         if let title = title {
@@ -65,7 +112,12 @@ struct GlassButtonSwiftUI: View {
         }
       }
       .padding(config.padding)
-      .frame(minHeight: config.minHeight)
+      // An icon-only button is square, so a round one is a circle rather
+      // than an oval a few points narrower or wider than it is tall.
+      .frame(
+        minWidth: title == nil ? iconOnlySide : nil,
+        minHeight: title == nil ? iconOnlySide : config.minHeight
+      )
       .contentShape(shapeForStyle(isRound, borderRadius: config.borderRadius))
       .applyConditionalGlassEffect(
         apply: applyOwnGlass,
