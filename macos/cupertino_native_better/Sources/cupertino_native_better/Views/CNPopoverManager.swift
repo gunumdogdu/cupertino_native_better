@@ -331,6 +331,11 @@ struct CNPopoverConfig {
     var checkedSymbolSize: CGFloat? = nil
     var checkedSymbolColor: Color? = nil
     var checkedSymbolWeight: String? = nil
+    /// The title's own size, weight (Flutter's 100...900) and colour
+    /// from `CNListItem`, over the popover's `rowFont`.
+    var titleSize: CGFloat? = nil
+    var titleWeight: Int? = nil
+    var titleColor: Color? = nil
     let enabled: Bool
     /// Shows information only: not a button, never closes the popover
     /// (#129).
@@ -392,6 +397,9 @@ struct CNPopoverConfig {
           checkedSymbolSize: (r["checkedSymbolSize"] as? NSNumber).map { CGFloat(truncating: $0) },
           checkedSymbolColor: (r["checkedSymbolColor"] as? NSNumber).map { Color(nsColor: ImageUtils.colorFromARGB($0.intValue)) },
           checkedSymbolWeight: r["checkedSymbolWeight"] as? String,
+          titleSize: (r["titleSize"] as? NSNumber).map { CGFloat(truncating: $0) },
+          titleWeight: (r["titleWeight"] as? NSNumber)?.intValue,
+          titleColor: (r["titleColor"] as? NSNumber).map { Color(nsColor: ImageUtils.colorFromARGB($0.intValue)) },
           enabled: r["enabled"] as? Bool ?? true,
           readOnly: r["readOnly"] as? Bool ?? false)
       }
@@ -704,6 +712,18 @@ struct CNPopoverBody: View {
     }
   }
 
+  /// The row's title, in its own colour only when it sets one, so the
+  /// default keeps the system's styling.
+  @ViewBuilder
+  private func titleText(_ row: CNPopoverConfig.Row) -> some View {
+    let text = Text(row.item.title).font(layout.titleFont(for: row))
+    if let color = row.titleColor {
+      text.foregroundStyle(color)
+    } else {
+      text
+    }
+  }
+
   private func rowLabel(_ row: CNPopoverConfig.Row) -> some View {
     HStack(spacing: 6) {
       // A choice list marks the current choice at the leading edge, as a
@@ -727,8 +747,7 @@ struct CNPopoverBody: View {
           .overlay(leading(row.item).frame(width: 18, height: 18))
       }
       VStack(alignment: .leading, spacing: 1) {
-        Text(row.item.title)
-          .font(layout.titleFont)
+        titleText(row)
           .fixedSize(horizontal: false, vertical: true)
         if let subtitle = row.item.subtitle {
           Text(subtitle)
@@ -748,8 +767,7 @@ struct CNPopoverBody: View {
           .accessibilityHidden(true)
       }
     }
-    .padding(.horizontal, 8)
-    .padding(.vertical, 4)
+    .padding(layout.rowPadding)
     .frame(minHeight: 24)
     .contentShape(Rectangle())
     .opacity(row.enabled ? 1 : 0.4)
@@ -880,16 +898,23 @@ private struct CNPopoverRowHighlight: View {
 // MARK: - Row font, padding, direction and initial scroll (#223)
 
 /// The `show` options that shape the rows: `rowFont` (family, size, weight),
-/// `contentPadding`, `rtl` and `scrollToSelectedItem`. They stay for the
+/// `contentPadding`, `rowPadding`, `separator` (iOS), `rtl` and
+/// `scrollToSelectedItem`. They stay for the
 /// popover's life; `update` changes only the content.
 struct CNPopoverLayout {
   /// The rows' title font, or nil for the system's.
   var titleFont: Font?
+  /// The `rowFont` parts, for a row that sets its own title size or weight.
+  private var titleFamily: String?
+  private var titleSize: CGFloat?
+  private var titleWeight: NSFont.Weight?
   /// Subtitles and trailing text: the family at their own sizes.
   var subtitleFont: Font?
   var trailingFont: Font?
   /// Space around the whole content.
   var padding = EdgeInsets()
+  /// Space inside each row, around its checkmark, icon and text.
+  var rowPadding = EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8)
   /// Right to left from Dart's `Directionality`; nil keeps the system's.
   var rtl: Bool?
   var scrollToSelectedItem = false
@@ -901,6 +926,9 @@ struct CNPopoverLayout {
       let family = (font["family"] as? String).flatMap { $0.isEmpty ? nil : $0 }
       let size = (font["size"] as? NSNumber).map { CGFloat($0.doubleValue) }
       let weight = CNFontResolver.weight(fromFlutterValue: (font["weight"] as? NSNumber)?.intValue)
+      titleFamily = family
+      titleSize = size
+      titleWeight = weight
       // macOS popovers use the 13 pt system size.
       titleFont = Self.font(family: family, size: size ?? 13, weight: weight)
       if let family {
@@ -912,8 +940,20 @@ struct CNPopoverLayout {
       func v(_ key: String) -> CGFloat { CGFloat((p[key] as? NSNumber)?.doubleValue ?? 0) }
       padding = EdgeInsets(top: v("top"), leading: v("start"), bottom: v("bottom"), trailing: v("end"))
     }
+    if let p = args["rowPadding"] as? [String: Any] {
+      func v(_ key: String) -> CGFloat { CGFloat((p[key] as? NSNumber)?.doubleValue ?? 0) }
+      rowPadding = EdgeInsets(top: v("top"), leading: v("start"), bottom: v("bottom"), trailing: v("end"))
+    }
     rtl = args["rtl"] as? Bool
     scrollToSelectedItem = args["scrollToSelectedItem"] as? Bool ?? false
+  }
+
+  /// The title font of [row]: `rowFont` with the row's own size and weight
+  /// over it, or `titleFont` when the row sets neither.
+  func titleFont(for row: CNPopoverConfig.Row) -> Font? {
+    guard row.titleSize != nil || row.titleWeight != nil else { return titleFont }
+    let weight = row.titleWeight.flatMap { CNFontResolver.weight(fromFlutterValue: $0) } ?? titleWeight
+    return Self.font(family: titleFamily, size: row.titleSize ?? titleSize ?? 13, weight: weight)
   }
 
   private static func font(family: String?, size: CGFloat, weight: NSFont.Weight?) -> Font? {

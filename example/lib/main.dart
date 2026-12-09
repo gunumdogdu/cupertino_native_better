@@ -64,6 +64,7 @@ import 'demos/issue132_icon_only_tab_bar_test.dart';
 import 'demos/issue134_search_bar_state_test.dart';
 import 'demos/issue135_popover_gauge_failure_test.dart';
 import 'demos/issue223_popover_row_style_test.dart';
+import 'demos/issue233_popover_separator_style_test.dart';
 import 'demos/issue136_tab_bar_measure_search_test.dart';
 import 'demos/issue137_slider_seek_test.dart';
 import 'demos/issue138_context_menu_preview_test.dart';
@@ -1256,6 +1257,21 @@ class HomePage extends StatelessWidget {
                     Navigator.of(context).push(
                       CupertinoPageRoute(
                         builder: (_) => const Issue223PopoverRowStyleTestPage(),
+                      ),
+                    );
+                  },
+                ),
+                CupertinoListTile(
+                  title: Text('#233: Popover separators, row padding'),
+                  leading: CNIcon(
+                    symbol: CNSymbol('line.3.horizontal', color: accentColor),
+                  ),
+                  trailing: CupertinoListTileChevron(),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      CupertinoPageRoute(
+                        builder: (_) =>
+                            const Issue233PopoverSeparatorStyleTestPage(),
                       ),
                     );
                   },
