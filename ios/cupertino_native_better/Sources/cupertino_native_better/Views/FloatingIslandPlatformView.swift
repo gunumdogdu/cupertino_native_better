@@ -323,24 +323,8 @@ struct FloatingIslandSwiftUI: View {
         }
     }
 
-    private var fallbackBackground: some ShapeStyle {
-        if let tint = viewModel.tint {
-            return AnyShapeStyle(tint.opacity(0.3))
-        }
-        return AnyShapeStyle(Color(.systemGray5).opacity(0.9))
-    }
-}
-
-// Helper for type erasure
-struct AnyShapeStyle: ShapeStyle {
-    private let _makeBody: (inout CGRect, inout Bool) -> AnyView
-
-    init<S: ShapeStyle>(_ style: S) {
-        _makeBody = { _, _ in AnyView(Rectangle().fill(style)) }
-    }
-
-    func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
-        return self
+    private var fallbackBackground: Color {
+        viewModel.tint?.opacity(0.3) ?? Color(.systemGray5).opacity(0.9)
     }
 }
 

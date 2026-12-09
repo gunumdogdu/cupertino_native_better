@@ -344,9 +344,8 @@ struct CNTabRailSwiftUI: View {
     @ObservedObject var store: CNTabRailStore
     @Namespace private var selectionNamespace
 
-    /// Concrete colours on purpose: a foreground style of `AnyShapeStyle(.primary)`
-    /// resolves `.primary` against itself and recurses until the stack
-    /// overflows (seen as a crash the moment the rail first appeared).
+    /// Concrete colours on purpose: in the glass, an item re-tinted from
+    /// `.primary` went blank for the first frames of a press (#227).
     private var accent: Color { store.tint ?? .accentColor }
 
     var body: some View {
