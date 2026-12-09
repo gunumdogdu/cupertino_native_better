@@ -51,6 +51,36 @@ struct GlassButtonSwiftUI: View {
     return max(config.minHeight, iconSize + padding)
   }
 
+  /// A UIButton centres a symbol by its alignment rect, so a symbol with
+  /// content outside it (the arrow of `square.and.arrow.up`) sits off its
+  /// bounds' centre. SwiftUI centres the bounds; this moves the glyph to
+  /// where a CNButton draws it.
+  private func symbolAlignmentOffset(_ name: String) -> CGSize {
+    let config = UIImage.SymbolConfiguration(
+      pointSize: iconSize, weight: uiSymbolWeight, scale: .large)
+    guard let image = UIImage(systemName: name, withConfiguration: config) else {
+      return .zero
+    }
+    let insets = image.alignmentRectInsets
+    return CGSize(
+      width: (insets.right - insets.left) / 2,
+      height: (insets.bottom - insets.top) / 2)
+  }
+
+  private var uiSymbolWeight: UIImage.SymbolWeight {
+    switch iconWeight {
+    case .ultraLight?: return .ultraLight
+    case .thin?: return .thin
+    case .light?: return .light
+    case .medium?: return .medium
+    case .semibold?: return .semibold
+    case .bold?: return .bold
+    case .heavy?: return .heavy
+    case .black?: return .black
+    default: return .regular
+    }
+  }
+
   var body: some View {
     Button(action: onPressed) {
       HStack(spacing: config.spacing) {
@@ -72,6 +102,7 @@ struct GlassButtonSwiftUI: View {
             .font(.system(size: iconSize, weight: iconWeight ?? .regular))
             .imageScale(.large)
             .foregroundColor(effectiveIconColor)
+            .offset(symbolAlignmentOffset(iconName))
             .frame(width: iconSize, height: iconSize)
         }
 
