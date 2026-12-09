@@ -61,12 +61,50 @@ final class CNStyledAlertController: UIAlertController {
 
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
+    applyDirection()
+    applyTextStyle()
+  }
+
+  /// The title, message and buttons may be built or re-hosted after the
+  /// direction was set on the controller, and laid out before this
+  /// controller's last `viewDidLayoutSubviews`. Apply the direction and the
+  /// style again as the alert appears, so the first frame on screen already
+  /// shows them, instead of after the next layout (such as a touch).
+  override func viewWillAppear(_ animated: Bool) {
+    super.viewWillAppear(animated)
+    applyDirection()
+    applyTextStyle()
+    view.setNeedsLayout()
+    view.layoutIfNeeded()
+  }
+
+  override func viewDidAppear(_ animated: Bool) {
+    super.viewDidAppear(animated)
+    applyDirection()
     applyTextStyle()
   }
 
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
     applyTextStyle()
+  }
+
+  /// Forces the direction on every view of the alert. A view's semantic
+  /// content attribute is not inherited, and views UIKit adds after
+  /// `CNLayoutDirection.apply` would otherwise follow the app's
+  /// localization.
+  func applyDirection() {
+    guard let rtl, isViewLoaded else { return }
+    let attribute: UISemanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
+    func walk(_ view: UIView) {
+      if view is UITextField { return }
+      if view.semanticContentAttribute != attribute {
+        view.semanticContentAttribute = attribute
+        view.setNeedsLayout()
+      }
+      view.subviews.forEach(walk)
+    }
+    walk(view)
   }
 
   func applyTextStyle() {
