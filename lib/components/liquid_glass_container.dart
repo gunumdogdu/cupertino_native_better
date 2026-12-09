@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -98,6 +100,57 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
   MethodChannel? _channel;
   bool? _lastIsDark;
 
+  /// The room between the glass and its page's left and right edges, in the
+  /// page's own layout (route transitions don't count), or null before it
+  /// is known or with no page around it.
+  double? _roomLeft;
+  double? _roomRight;
+
+  /// Whether the probe has reported, even with no page to measure against.
+  bool _roomKnown = false;
+
+  /// The outset on the left and right on iOS: [_outset], but never past the
+  /// page's edge (#239).
+  ///
+  /// During a route transition the previous page is still painted, shifted
+  /// aside. A view past its edge lies over the page on top, and the engine
+  /// sizes the layers it draws that page in from the views under them, so
+  /// the part of the page above the view and the part painted after it no
+  /// longer line up: a band of the page's background covers what is painted
+  /// later. Past the page's edge the glow is off-screen at rest, so nothing
+  /// is lost.
+  double _sideOutset(double? room) {
+    final outset = _outset;
+    if (room == null || defaultTargetPlatform != TargetPlatform.iOS) {
+      return outset;
+    }
+    return room.clamp(0.0, outset);
+  }
+
+  void _onPageRoom(double? left, double? right) {
+    if (!mounted) return;
+    if (!_roomKnown) {
+      _roomKnown = true;
+      _roomLeft = left;
+      _roomRight = right;
+      setState(() {});
+      return;
+    }
+    if (left == null || right == null) return;
+    if (_roomLeft != null &&
+        (left - _roomLeft!).abs() < 0.5 &&
+        (right - _roomRight!).abs() < 0.5) {
+      return;
+    }
+    final before = (_sideOutset(_roomLeft), _sideOutset(_roomRight));
+    _roomLeft = left;
+    _roomRight = right;
+    if ((_sideOutset(left), _sideOutset(right)) != before) {
+      setState(() {});
+      _updateConfig();
+    }
+  }
+
   // Halo containment (Issues #29 and #124) is driven by
   // HaloContainmentMixin.
 
@@ -196,10 +249,15 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
     // what is painted later, as inside the glass. The native view then
     // passes the touches on it to the views under it (#229).
     final outset = _outset;
+    final probing = defaultTargetPlatform == TargetPlatform.iOS && outset > 0;
+    final left = _sideOutset(_roomLeft);
+    final right = _sideOutset(_roomRight);
 
     // Convert config to creation params
     final creationParams = <String, dynamic>{
       if (outset > 0) 'inset': outset,
+      if (left != outset) 'insetLeft': left,
+      if (right != outset) 'insetRight': right,
       'effect': widget.config.effect.name,
       'shape': widget.config.shape.name,
       if (widget.config.cornerRadius != null)
@@ -232,23 +290,32 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
     // StackFit.passthrough sizes the Stack to match the non-positioned child
     // This allows parent widgets to control alignment via Center, Align, etc.
     return wrapWithModalInteractionGuard(
-      Stack(
-        clipBehavior: Clip.none,
-        fit: StackFit.passthrough,
-        children: [
-          // Glass effect background from native view - sized to match child
-          // Wrap in IgnorePointer so the platform view never intercepts touches
-          Positioned(
-            left: -outset,
-            top: -outset,
-            right: -outset,
-            bottom: -outset,
-            child: IgnorePointer(child: platformView),
-          ),
-          // Child content rendered on top - determines the size
-          // This will size the Stack, and Positioned.fill will match it
-          widget.child,
-        ],
+      _PageRoomProbe(
+        enabled: probing,
+        page: Overlay.maybeOf(context),
+        onRoom: _onPageRoom,
+        child: Stack(
+          clipBehavior: Clip.none,
+          fit: StackFit.passthrough,
+          children: [
+            // Glass effect background from native view - sized to match child
+            // Wrap in IgnorePointer so the platform view never intercepts touches
+            // On iOS the view is created once the room to the page's edges
+            // is known (the frame after the first), so it starts at its
+            // final size rather than taking it a few frames later (#239).
+            if (!probing || _roomKnown)
+              Positioned(
+                left: -left,
+                top: -outset,
+                right: -right,
+                bottom: -outset,
+                child: IgnorePointer(child: platformView),
+              ),
+            // Child content rendered on top - determines the size
+            // This will size the Stack, and Positioned.fill will match it
+            widget.child,
+          ],
+        ),
       ),
     );
   }
@@ -261,6 +328,13 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
     });
     _lastIsDark = _isDark;
     resetHaloContainment();
+    // The view is created with the outset known when it was built; the
+    // room to the page's edges may have been measured since (#239).
+    if (_roomLeft != null &&
+        (_sideOutset(_roomLeft) != _outset ||
+            _sideOutset(_roomRight) != _outset)) {
+      _updateConfig();
+    }
   }
 
   Future<void> _updateConfig() async {
@@ -272,6 +346,10 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
         if (defaultTargetPlatform == TargetPlatform.iOS ||
             defaultTargetPlatform == TargetPlatform.macOS)
           'inset': _outset,
+        if (defaultTargetPlatform == TargetPlatform.iOS) ...{
+          'insetLeft': _sideOutset(_roomLeft),
+          'insetRight': _sideOutset(_roomRight),
+        },
         'effect': widget.config.effect.name,
         'shape': widget.config.shape.name,
         if (widget.config.cornerRadius != null)
@@ -296,6 +374,110 @@ class _LiquidGlassContainerState extends State<LiquidGlassContainer>
       _lastIsDark = isDark;
       // Trigger a view refresh to pick up the new system appearance
       await _updateConfig();
+    }
+  }
+}
+
+/// Reports the room between its child and the left and right edges of the
+/// page it is on (the [Overlay] of its navigator), measured in the page's
+/// layout: the transforms that route transitions paint with are left out,
+/// so a page sliding in or aside reports the same room as at rest (#239).
+class _PageRoomProbe extends SingleChildRenderObjectWidget {
+  const _PageRoomProbe({
+    required this.enabled,
+    required this.page,
+    required this.onRoom,
+    required super.child,
+  });
+
+  final bool enabled;
+  final OverlayState? page;
+  final void Function(double? left, double? right) onRoom;
+
+  @override
+  _RenderPageRoomProbe createRenderObject(BuildContext context) =>
+      _RenderPageRoomProbe(enabled: enabled, page: page, onRoom: onRoom);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderPageRoomProbe renderObject,
+  ) {
+    renderObject
+      ..enabled = enabled
+      ..page = page
+      ..onRoom = onRoom;
+  }
+}
+
+class _RenderPageRoomProbe extends RenderProxyBox {
+  _RenderPageRoomProbe({
+    required this.enabled,
+    required this.page,
+    required this.onRoom,
+  });
+
+  bool enabled;
+  OverlayState? page;
+  void Function(double? left, double? right) onRoom;
+  bool _scheduled = false;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    _schedule();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    _schedule();
+  }
+
+  /// Measures after the frame, once every ancestor has placed its child.
+  void _schedule() {
+    if (!enabled || _scheduled) return;
+    _scheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (attached && enabled) _measure();
+    });
+  }
+
+  void _measure() {
+    final pageBox = page?.mounted == true
+        ? page!.context.findRenderObject()
+        : null;
+    if (pageBox is! RenderBox || !pageBox.hasSize || !hasSize) {
+      onRoom(null, null);
+      return;
+    }
+    // A render object that can't map its child leaves the outset as it
+    // was rather than break the frame.
+    try {
+      final transform = Matrix4.identity();
+      RenderObject child = this;
+      while (child != pageBox) {
+        final parent = child.parent;
+        if (parent == null) {
+          onRoom(null, null); // Not on that page.
+          return;
+        }
+        // Route transitions slide, fade and scale pages with these; leave
+        // them out so the room is the page's own.
+        if (parent is! RenderFractionalTranslation &&
+            parent is! RenderTransform) {
+          parent.applyPaintTransform(child, transform);
+        }
+        child = parent;
+      }
+      final left = MatrixUtils.transformPoint(transform, Offset.zero).dx;
+      final right =
+          pageBox.size.width -
+          MatrixUtils.transformPoint(transform, Offset(size.width, 0)).dx;
+      onRoom(left, right);
+    } catch (_) {
+      onRoom(null, null);
     }
   }
 }

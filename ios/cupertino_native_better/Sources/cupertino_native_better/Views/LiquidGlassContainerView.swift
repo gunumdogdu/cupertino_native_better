@@ -28,7 +28,10 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
   /// them, the glow lies over it and lightens it up to a hard edge at the
   /// bounds. Sized to cover the glow, the view keeps all of it under what
   /// Flutter paints later, and the glass is inset by as much.
-  private var inset: CGFloat = 0
+  /// On the left and right the view may reach less far (`insetLeft`,
+  /// `insetRight`): never past the page's edge, so during a route transition
+  /// it doesn't lie over the page on top (#239).
+  private var insets: UIEdgeInsets = .zero
   private var insetConstraints: [NSLayoutConstraint] = []
 
   init(frame: CGRect, viewId: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
@@ -71,7 +74,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
       }
       appearance = dict["appearance"] as? String
     }
-    let inset = LiquidGlassContainerPlatformView.inset(from: args)
+    let insets = LiquidGlassContainerPlatformView.insets(from: args)
     let style = LiquidGlassContainerPlatformView.interfaceStyle(
       appearance: appearance,
       isDark: isDark
@@ -99,7 +102,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
     self.hostingController.safeAreaRegions = []
 
     super.init()
-    self.inset = inset
+    self.insets = insets
     container.passesTouches = !interactive
     self.configuredShape = shape
     self.configuredCornerRadius = cornerRadius
@@ -114,10 +117,10 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
     container.addSubview(hostingController.view)
     hostingController.view.translatesAutoresizingMaskIntoConstraints = false
     insetConstraints = [
-      hostingController.view.topAnchor.constraint(equalTo: container.topAnchor, constant: inset),
-      hostingController.view.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: inset),
-      container.trailingAnchor.constraint(equalTo: hostingController.view.trailingAnchor, constant: inset),
-      container.bottomAnchor.constraint(equalTo: hostingController.view.bottomAnchor, constant: inset),
+      hostingController.view.topAnchor.constraint(equalTo: container.topAnchor, constant: insets.top),
+      hostingController.view.leftAnchor.constraint(equalTo: container.leftAnchor, constant: insets.left),
+      container.rightAnchor.constraint(equalTo: hostingController.view.rightAnchor, constant: insets.right),
+      container.bottomAnchor.constraint(equalTo: hostingController.view.bottomAnchor, constant: insets.bottom),
     ]
     NSLayoutConstraint.activate(insetConstraints)
     
@@ -159,7 +162,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
       // With an inset the container is larger than the glass: clipping it
       // would leave the glow inside the inset. The hosting view, clipped
       // below, has the glass's own bounds.
-      container.layer.cornerRadius = inset > 0 ? 0 : radius
+      container.layer.cornerRadius = insets != .zero ? 0 : radius
       container.layer.backgroundColor = UIColor.clear.cgColor
       container.layer.shadowOpacity = 0
       hostingController.view.clipsToBounds = true
@@ -254,7 +257,7 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
       isDark = isDarkBool
     }
     let appearance = dict["appearance"] as? String
-    setInset(Self.inset(from: dict))
+    setInsets(Self.insets(from: dict))
     
     // Update the SwiftUI view
     configInteractive = interactive
@@ -281,15 +284,30 @@ class LiquidGlassContainerPlatformView: NSObject, FlutterPlatformView {
     return container
   }
 
-  static func inset(from args: Any?) -> CGFloat {
-    let value = ((args as? [String: Any])?["inset"] as? NSNumber)?.doubleValue ?? 0
-    return CGFloat(max(value, 0))
+  /// `inset` on every side, with `insetLeft` and `insetRight` in its place
+  /// on those sides when given.
+  static func insets(from args: Any?) -> UIEdgeInsets {
+    let dict = args as? [String: Any]
+    func value(_ key: String) -> CGFloat? {
+      (dict?[key] as? NSNumber).map { CGFloat(max($0.doubleValue, 0)) }
+    }
+    let inset = value("inset") ?? 0
+    return UIEdgeInsets(
+      top: inset,
+      left: value("insetLeft") ?? inset,
+      bottom: inset,
+      right: value("insetRight") ?? inset
+    )
   }
 
-  private func setInset(_ value: CGFloat) {
-    guard value != inset else { return }
-    inset = value
-    for constraint in insetConstraints { constraint.constant = value }
+  private func setInsets(_ value: UIEdgeInsets) {
+    guard value != insets else { return }
+    insets = value
+    // Order: top, left, right, bottom, as created.
+    let constants = [value.top, value.left, value.right, value.bottom]
+    for (constraint, constant) in zip(insetConstraints, constants) {
+      constraint.constant = constant
+    }
   }
 
   /// Turns this view's touches on or off. Not its subviews: turning them
