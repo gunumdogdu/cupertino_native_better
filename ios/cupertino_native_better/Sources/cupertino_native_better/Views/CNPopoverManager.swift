@@ -155,6 +155,7 @@ final class CNPopoverManager: NSObject, UIPopoverPresentationControllerDelegate 
 
         store.onRow = { [weak self, weak host] id in
             guard let self, let host, host === self.host else { return }
+            self.sendRowSelected(id: id)
             self.finish(id, dismiss: true)
         }
         store.onAction = { [weak self, weak host] action in
@@ -229,6 +230,14 @@ final class CNPopoverManager: NSObject, UIPopoverPresentationControllerDelegate 
             return
         }
         result?(value)
+    }
+
+    /// Tells Dart which row was tapped before the popover closes, so the app
+    /// can update without waiting for the answer to `show`, which comes once
+    /// the popover has gone.
+    private func sendRowSelected(id: String) {
+        guard let session else { return }
+        channel?.invokeMethod("onRowSelected", arguments: ["session": session, "id": id])
     }
 
     private func sendToggle(id: String, value: Bool) {

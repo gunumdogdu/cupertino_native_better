@@ -442,6 +442,14 @@ class CNPopover {
   /// system accent colour. [onToggleChanged] gets each switch change while
   /// the popover is open.
   ///
+  /// [onRowSelected] gets the id of a tapped row as soon as it is tapped,
+  /// while the popover is still closing. The returned future answers with
+  /// the same id only once the popover has gone, so an app can present
+  /// something from it safely; use [onRowSelected] to update the screen
+  /// without waiting for the close animation. It is not called for
+  /// buttons, for read-only or disabled rows, or when the popover closes
+  /// any other way.
+  ///
   /// A popover that is already open closes first, and its own [show]
   /// returns null. The popover follows the theme's brightness, or the
   /// system's when the theme sets none.
@@ -504,6 +512,7 @@ class CNPopover {
     double? width,
     Color? tint,
     void Function(String id, bool value)? onToggleChanged,
+    void Function(String id)? onRowSelected,
     bool throwOnFailure = false,
     String? rowFontFamily,
     double? rowFontSize,
@@ -531,6 +540,7 @@ class CNPopover {
         content: content,
         tint: tint,
         onToggleChanged: onToggleChanged,
+        onRowSelected: onRowSelected,
         rowStyle: _rowTextStyle(rowFontFamily, rowFontSize, rowFontWeight),
         rowFontFamily: rowFontFamily,
         contentPadding: contentPadding,
@@ -562,6 +572,7 @@ class CNPopover {
       anchor: anchorContext,
       rect: rect,
       onToggleChanged: onToggleChanged,
+      onRowSelected: onRowSelected,
     );
     // A popover already open is closed by the native side, which answers
     // its show with null; from here on its events are dropped.
@@ -620,6 +631,7 @@ class CNPopover {
         content: content,
         tint: tint,
         onToggleChanged: onToggleChanged,
+        onRowSelected: onRowSelected,
         rowStyle: _rowTextStyle(rowFontFamily, rowFontSize, rowFontWeight),
         rowFontFamily: rowFontFamily,
         contentPadding: contentPadding,
@@ -686,6 +698,12 @@ class CNPopover {
           args['id'] as String,
           args['value'] as bool,
         );
+        return null;
+      case 'onRowSelected':
+        final session = _session;
+        if (args is! Map || session == null || !session.open) return null;
+        if (args['session'] != session.id) return null;
+        session.onRowSelected?.call(args['id'] as String);
         return null;
     }
     throw MissingPluginException();
@@ -761,6 +779,7 @@ class CNPopover {
     required CNPopoverContent content,
     required Color? tint,
     required void Function(String id, bool value)? onToggleChanged,
+    void Function(String id)? onRowSelected,
     TextStyle? rowStyle,
     String? rowFontFamily,
     EdgeInsetsGeometry? contentPadding,
@@ -779,6 +798,7 @@ class CNPopover {
           content: notifier,
           tint: tint,
           onToggleChanged: onToggleChanged,
+          onRowSelected: onRowSelected,
           rowStyle: rowStyle,
           rowFontFamily: rowFontFamily,
           contentPadding: contentPadding,
@@ -810,6 +830,7 @@ class _PopoverSession {
     required this.anchor,
     required this.rect,
     required this.onToggleChanged,
+    this.onRowSelected,
   });
 
   final int id;
@@ -819,6 +840,7 @@ class _PopoverSession {
   final BuildContext? anchor;
   Rect rect;
   final void Function(String id, bool value)? onToggleChanged;
+  final void Function(String id)? onRowSelected;
   bool open = true;
   Timer? timer;
   VoidCallback? _onRouteChange;
@@ -1043,6 +1065,7 @@ class _PopoverFallback extends StatefulWidget {
     required this.content,
     required this.tint,
     required this.onToggleChanged,
+    this.onRowSelected,
     this.rowStyle,
     this.rowFontFamily,
     this.contentPadding,
@@ -1053,6 +1076,7 @@ class _PopoverFallback extends StatefulWidget {
   final ValueListenable<CNPopoverContent> content;
   final Color? tint;
   final void Function(String id, bool value)? onToggleChanged;
+  final void Function(String id)? onRowSelected;
   final TextStyle? rowStyle;
 
   /// The family of the subtitles and trailing text, as on the native side.
@@ -1182,7 +1206,10 @@ class _PopoverFallbackState extends State<_PopoverFallback> {
                             ? Icon(CupertinoIcons.check_mark, color: tint)
                             : null,
                         onTap: row.enabled && !row.readOnly
-                            ? () => navigator.pop(row.id)
+                            ? () {
+                                widget.onRowSelected?.call(row.id);
+                                navigator.pop(row.id);
+                              }
                             : null,
                       ),
                     ),
