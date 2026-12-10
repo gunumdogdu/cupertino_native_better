@@ -140,6 +140,8 @@ final class CNNativeTabBarManager: NSObject {
             onClose: { [weak self] in self?.dismiss(notify: true) }
         )
         let host = UIHostingController(rootView: view)
+        // DIAGNOSTIC #244: our own background views in blue.
+        host.view.backgroundColor = .systemBlue
         host.overrideUserInterfaceStyle = config.isDark ? .dark : .light
 
         if config.asRoot {
@@ -491,6 +493,9 @@ struct CNMinimizingTabView: View {
         .modifier(CNTabSidebarModifier(enabled: store.sidebar))
         .tint(store.tint.map { Color($0) })
         .tabBarMinimizeBehavior(behavior)
+        // DIAGNOSTIC #244: the system's tab bar background in red.
+        .toolbarBackground(Color.red, for: .tabBar)
+        .toolbarBackgroundVisibility(.visible, for: .tabBar)
         .onChange(of: store.selection) { _, newValue in
             onEvent("onTabSelected", ["index": newValue])
         }
@@ -735,7 +740,7 @@ final class CNFlutterHostController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = .systemBlue // DIAGNOSTIC #244 (was .systemBackground)
     }
 
     override func viewWillAppear(_ animated: Bool) {
