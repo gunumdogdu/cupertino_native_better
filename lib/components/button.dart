@@ -1019,7 +1019,9 @@ class _CNButtonState extends State<CNButton>
   /// shows a button created hidden, in the frame that gives it that size.
   Future<void> _requestIntrinsicSize({bool reveal = false}) async {
     final ch = _channel;
-    if (ch == null) return;
+    // Called after awaits; a button disposed meanwhile has no context to
+    // build the size key from (#245).
+    if (ch == null || !mounted) return;
     final label = widget.label;
     final key = _sizeKey(label);
     Size? size;
@@ -1121,6 +1123,11 @@ class _CNButtonState extends State<CNButton>
       context,
     );
     final labelWeight = widget.config.labelFontWeight?.value;
+    // Resolved here too: the icon is sent after several awaits, and the
+    // button can be gone by then (#245).
+    final prePaletteColors = widget.icon?.paletteColors
+        ?.map((c) => resolveColorToArgb(c, context))
+        .toList();
 
     if (_lastTint != tint) {
       // A tint set back to null resets the native one.
@@ -1344,9 +1351,7 @@ class _CNButtonState extends State<CNButton>
               updates['buttonIconRenderingMode'] = widget.icon!.mode!.name;
             }
             if (widget.icon?.paletteColors != null) {
-              updates['buttonIconPaletteColors'] = widget.icon!.paletteColors!
-                  .map((c) => resolveColorToArgb(c, context))
-                  .toList();
+              updates['buttonIconPaletteColors'] = prePaletteColors;
             }
             if (widget.icon?.gradient != null) {
               updates['buttonIconGradientEnabled'] = widget.icon!.gradient;
@@ -1393,9 +1398,7 @@ class _CNButtonState extends State<CNButton>
             updates['buttonIconRenderingMode'] = widget.icon!.mode!.name;
           }
           if (widget.icon?.paletteColors != null) {
-            updates['buttonIconPaletteColors'] = widget.icon!.paletteColors!
-                .map((c) => resolveColorToArgb(c, context))
-                .toList();
+            updates['buttonIconPaletteColors'] = prePaletteColors;
           }
           if (widget.icon?.gradient != null) {
             updates['buttonIconGradientEnabled'] = widget.icon!.gradient;
@@ -1411,6 +1414,7 @@ class _CNButtonState extends State<CNButton>
 
       if (updates.isNotEmpty) {
         await ch.invokeMethod('setButtonIcon', updates);
+        if (!mounted) return;
         // Request intrinsic size when icon changes (affects layout)
         _requestIntrinsicSize();
       }
