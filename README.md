@@ -107,7 +107,7 @@
 
 ```yaml
 dependencies:
-  cupertino_native_better: ^2.21.0
+  cupertino_native_better: ^2.22.0
 ```
 
 The deployment targets are iOS&nbsp;15.0 and macOS&nbsp;12.0. Liquid Glass needs iOS&nbsp;26 or macOS&nbsp;26. Below iOS&nbsp;26 the widgets fall back to Cupertino widgets; on macOS they stay AppKit controls on every version. See [Platform Fallbacks](#platform-fallbacks).
@@ -613,6 +613,8 @@ CNButton(key: sortKey, label: 'Sort', onPressed: () async {
 A row with `readOnly: true` only shows information, such as a label and its `trailingText` value: it is not a button, a tap on it keeps the popover open, and VoiceOver reads it as text.
 
 `CNPopover.show` completes once the popover has gone, so the app can present a browser, a share sheet or an alert from its result straight away.
+
+To update the screen without waiting for the close animation, `onRowSelected` gets the tapped row's id as soon as it is tapped, about half a second before `show` answers (2.22, #243). Present things from the answer, as before.
 
 For a long choice list, such as picking a year, `show` can style and place the rows (#223): `rowFontFamily`, `rowFontSize` and `rowFontWeight` set the rows' font (a family from `pubspec.yaml` works, and Dynamic Type still applies), `contentPadding` adds space around the content, and `scrollToSelectedItem: true` makes the popover appear already scrolled to the checked row. In a right-to-left app (from `Directionality`) the rows are mirrored.
 
@@ -2186,7 +2188,7 @@ addTearDown(PlatformVersion.reset);
    cupertino_native_plus: ^x.x.x
 
    # After
-   cupertino_native_better: ^2.21.0
+   cupertino_native_better: ^2.22.0
    ```
 
 2. Update imports:

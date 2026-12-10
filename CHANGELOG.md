@@ -1,3 +1,19 @@
+## 2.22.0
+
+> `CNPopover.show` can tell the app which row was tapped as soon as it is tapped, before the popover has finished closing (#243). A `CNButton` disposed while it was updating its icon no longer logs "This widget has been unmounted" (#245).
+
+### Added — `onRowSelected` in `CNPopover.show` (#243)
+- **The need.** `show` answers with the tapped row's id once the popover has gone, so the app can present something from it safely (#127). An app that only updates its own screen, such as a picker field, waited for the whole close animation: about 550 ms on iOS 26.
+- **The option.** `CNPopover.show(onRowSelected: (id) { … })` is called with the row's id on the tap, while the popover closes. `show` still answers with the same id once the popover has gone, so present things from the answer as before. It isn't called for buttons, for read-only or disabled rows, or when the popover closes any other way. On iOS, macOS and the Cupertino fallback.
+- **Checked.** On the iPhone 17 Pro simulator (iOS 26.2), with real taps, `onRowSelected` came on the tap and `show` answered 555 and 543 ms later.
+
+### Fixed — `CNButton` read its context after it was disposed (#245)
+- **The bug.** A `CNButton` disposed while a native update was still running, for example right after its icon changed, logged "This widget has been unmounted, so the State no longer has a context". Navigating away or swapping a row of buttons could trigger it.
+- **Why.** After the native call returned, the button measured itself again, and that read the text scale from its context before checking it was still mounted. The icon's palette colours were also resolved from the context after several native calls.
+- **The fix.** The palette colours are resolved before the first native call, with the other values taken from the context, and the size request stops once the button is gone. Two new tests dispose a button while its native call waits, one for each case; both failed before.
+
+Thanks to @Ashhad08 for #243 and its implementation (#242), and to @LucasLau00 for the report and the diagnosis of #245.
+
 ## 2.21.0
 
 > `CNPopover` can style the lines between its rows, set the space inside each row and style a row's title (#233). A right-to-left app no longer shows a band across a page pushed over a `LiquidGlassContainer` near the screen's edge, a regression in 2.20.1 (#239). On iOS, `CNGlassButtonGroup` draws SF Symbols at the same size as `CNButton` (#235), and a right-to-left `CNAlert` or `CNActionSheet` is right to left from its first frame (#237).
