@@ -312,6 +312,7 @@ import 'demos/issue135_popover_gauge_failure_test.dart';
 import 'demos/issue223_popover_row_style_test.dart';
 import 'demos/issue233_popover_separator_style_test.dart';
 import 'demos/issue243_popover_on_row_selected_test.dart';
+import 'demos/issue244_duo_tab_bar_reduce_transparency_test.dart';
 import 'demos/issue226_foldable_cold_start_test.dart';
 import 'demos/issue227_tab_rail_press_labels_test.dart';
 import 'demos/issue229_glass_glow_seam_test.dart';
@@ -496,6 +497,11 @@ class _ProbeApp extends StatelessWidget {
     }
     if (_probe == 'issue243') {
       return const Issue243PopoverOnRowSelectedTestPage();
+    }
+    if (_probe == 'issue244') {
+      return const Issue244DuoTabBarReduceTransparencyTestPage(
+        dark: bool.fromEnvironment('DARK'),
+      );
     }
     if (_probe == 'issue226') {
       return const Issue226FoldableColdStartTestPage();
