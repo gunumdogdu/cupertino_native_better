@@ -118,8 +118,7 @@ Future<DateTime?> _showCalendar(
                   minimumDate: DateTime(1900),
                   maximumDate: today,
                   locale: Localizations.localeOf(popup),
-                  onChanged: (date) =>
-                      setPopupState(() => selectedDate = date),
+                  onChanged: (date) => setPopupState(() => selectedDate = date),
                 ),
               )
             : SizedBox.fromSize(size: placeholderSize);
