@@ -6,8 +6,32 @@ import UIKit
 /// its text, and the inline calendar's height follows the width it gets (and
 /// may follow the shown month's week rows; iOS 27 keeps one height). Both
 /// invalidate the picker's intrinsic size, which lays this view out again.
+///
+/// It keeps the safe area out of the picker's layout (#247). UIKit works
+/// out a view's safe area, and the layout margins it adds that to, from
+/// where the view is when it is laid out. When a popup with the inline
+/// calendar slid down over the home indicator, the part of the view under
+/// the indicator went into its bottom margin, and the calendar, which
+/// takes its margins from the picker and the picker from this view, grew by
+/// it. Its new height changed how far it reached into the inset, so every
+/// layout pass gave it a new height, flipping between two values: the
+/// layout never finished, and the app froze with the popup half closed. So
+/// this view adds no safe area to its margins and reports none, like
+/// `CNNoSafeAreaView`, and the picker adds none to its own margins either.
 class CNDatePickerContainerView: UIView {
   var onLayout: (() -> Void)?
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    insetsLayoutMarginsFromSafeArea = false
+  }
+
+  required init?(coder: NSCoder) {
+    super.init(coder: coder)
+    insetsLayoutMarginsFromSafeArea = false
+  }
+
+  override var safeAreaInsets: UIEdgeInsets { .zero }
 
   override func layoutSubviews() {
     super.layoutSubviews()
@@ -81,6 +105,9 @@ class CupertinoDatePickerPlatformView: NSObject, FlutterPlatformView {
     if let tint = tint { picker.tintColor = tint }
     applySemanticLabel(semanticLabel)
 
+    // The calendar takes its margins from the picker, which takes them from
+    // this view; neither adds the safe area to them (see the container).
+    picker.insetsLayoutMarginsFromSafeArea = false
     picker.translatesAutoresizingMaskIntoConstraints = false
     container.addSubview(picker)
     switch pickerStyle {

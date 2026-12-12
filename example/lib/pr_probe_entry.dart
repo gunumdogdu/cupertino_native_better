@@ -243,6 +243,10 @@
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue154
 //     (#153 and #154, the former as issue153; AUTO=true flips #153's third
 //     row / steps #154's counter and remounts it, printing `CNB_SHOT`)
+//   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue247 \
+//     --dart-define=OBSERVER=true
+//     (#247: inline CNDatePicker in a showCupertinoModalPopup, closed by a
+//     tap on the dimmed area; prints `CNB247_CLOSED <n>` per closed popup)
 //
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=gauge
 //     (2.3.0: CNGauge; AUTO=true moves the value every 2.5 s through the
@@ -313,6 +317,7 @@ import 'demos/issue223_popover_row_style_test.dart';
 import 'demos/issue233_popover_separator_style_test.dart';
 import 'demos/issue243_popover_on_row_selected_test.dart';
 import 'demos/issue244_duo_tab_bar_reduce_transparency_test.dart';
+import 'demos/issue247_date_picker_popup_dismiss_test.dart';
 import 'demos/issue226_foldable_cold_start_test.dart';
 import 'demos/issue227_tab_rail_press_labels_test.dart';
 import 'demos/issue229_glass_glow_seam_test.dart';
@@ -502,6 +507,9 @@ class _ProbeApp extends StatelessWidget {
       return const Issue244DuoTabBarReduceTransparencyTestPage(
         dark: bool.fromEnvironment('DARK'),
       );
+    }
+    if (_probe == 'issue247') {
+      return const Issue247DatePickerPopupDismissTestPage();
     }
     if (_probe == 'issue226') {
       return const Issue226FoldableColdStartTestPage();
