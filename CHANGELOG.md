@@ -1,3 +1,21 @@
+## 2.22.1
+
+> On iPhone Duo with Reduce Transparency on, the column behind `CNTabBarNative`'s vertical tab bar keeps the app's background after the bar is hidden and shown again, instead of turning white (#244). An inline `CNDatePicker` in a `showCupertinoModalPopup` no longer freezes the app when the popup is closed by tapping outside it (#247).
+
+### Fixed — the vertical tab bar's column turned white under Reduce Transparency (#244)
+- **The bug.** On iPhone Duo, with Reduce Transparency on, the column behind the vertical tab bar of a root-mode `CNTabBarNative` turned solid white, or black in dark mode, once the bar had been hidden and shown again with `setHidden`. It covered the app's own background there and stayed.
+- **Why.** With Reduce Transparency on, iOS adds a backing view behind the vertical bar once the bar has been hidden and shown. It should fill it with the background of the content's scroll view, but after the first time it uses plain white or black. Over Flutter content that scroll view is a helper Flutter adds, whose background is white. UIKit's own `setTabBarHidden` does the same in a native app, so it's an iOS bug.
+- **The fix.** While a Flutter tab is showing with Reduce Transparency on, that view is kept transparent, so the column shows the app's background, as it does at launch before iOS adds it. It's cleared in the same frame iOS adds it, so it never shows white. Native list tabs keep it as iOS draws it, and turning Reduce Transparency off gives it back to iOS. No API changes.
+- **Checked.** On the iPhone Duo simulator (iOS 27.1), with real taps: the column keeps the app's colour through repeated hide and show, in light and dark mode, and when Reduce Transparency is switched while the app runs.
+
+### Fixed — an inline `CNDatePicker` froze a popup as it closed (#247)
+- **The bug.** Closing a `showCupertinoModalPopup` that holds an inline `CNDatePicker` by tapping outside it could freeze the app, with the calendar half visible.
+- **Why.** The picker took the home indicator's safe area into its layout margins. As the popup slid down, the part under the indicator made the calendar taller, which changed how far it reached under the indicator, so every layout pass gave it a different height (381 and 403 points on an iPhone 17 Pro). UIKit's layout never finished.
+- **The fix.** The picker's view reports no safe area, and neither it nor the picker adds the safe area to its layout margins, so the calendar keeps its height wherever Flutter moves it. Where it sits is left to Flutter's layout, as for the other native views.
+- **Checked.** On the iPhone 17 Pro simulator, iOS 26.2 and 27.0, with real taps: before the fix, the first tap outside the popup froze the app for over a minute; now 12 of 12 close normally. Cancel, OK, switching months and the compact and wheels styles are unchanged.
+
+Thanks to @LucasLau00 for #244 and the diagnosis that it follows hiding the bar, and to @canakindev for #247, its sample and the stack trace.
+
 ## 2.22.0
 
 > `CNPopover.show` can tell the app which row was tapped as soon as it is tapped, before the popover has finished closing (#243). A `CNButton` disposed while it was updating its icon no longer logs "This widget has been unmounted" (#245).
