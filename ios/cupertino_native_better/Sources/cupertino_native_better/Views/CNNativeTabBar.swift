@@ -1,3 +1,4 @@
+import Combine
 import Flutter
 import SwiftUI
 import UIKit
@@ -20,6 +21,12 @@ final class CNNativeTabBarManager: NSObject {
     private var presentedAsRoot = false
     // The Flutter VC while it lives in the tabs (root mode).
     private var flutterContent: CNFlutterTabContent?
+    // The view UIKit fills behind iPhone Duo's vertical tab bar, and whether
+    // this manager made it transparent (#244).
+    private weak var verticalBarPocket: UIView?
+    private var pocketCleared = false
+    private var pocketObservers: [AnyCancellable] = []
+    private var reduceTransparencyObserver: NSObjectProtocol?
 
     func setup(messenger: FlutterBinaryMessenger) {
         let ch = FlutterMethodChannel(name: "cn_native_tab_bar", binaryMessenger: messenger)
@@ -139,7 +146,7 @@ final class CNNativeTabBarManager: NSObject {
             },
             onClose: { [weak self] in self?.dismiss(notify: true) }
         )
-        let host = UIHostingController(rootView: view)
+        let host = CNTabHostingController(rootView: view)
         host.overrideUserInterfaceStyle = config.isDark ? .dark : .light
 
         if config.asRoot {
@@ -154,6 +161,7 @@ final class CNNativeTabBarManager: NSObject {
             self.flutterContent = flutterContent
             self.previousRoot = window.rootViewController  // strong: keep it alive
             self.presentedAsRoot = true
+            observeVerticalBarPocket(store)
             UIView.transition(with: window, duration: 0.3, options: .transitionCrossDissolve) {
                 window.rootViewController = host
             }
@@ -207,12 +215,104 @@ final class CNNativeTabBarManager: NSObject {
             hostController?.dismiss(animated: animated)
         }
         applyUnselectedAppearance(nil)  // reset the global appearance proxy
+        stopObservingVerticalBarPocket()
         hostController = nil
         store = nil
         flutterContent = nil
         previousRoot = nil
         presentedAsRoot = false
         if notify { channel?.invokeMethod("onDismissed", arguments: nil) }
+    }
+
+    // MARK: - Vertical bar column under Reduce Transparency (#244)
+
+    /// With Reduce Transparency on, iPhone Duo's vertical tab bar gets a
+    /// private backing view (`VerticalBarPocketView`) the height of the
+    /// screen. UIKit creates it the first time the bar is hidden and shown
+    /// again, and fills it with the background colour of the content's
+    /// scroll view. From the second time on it fills it with a fixed colour
+    /// instead: white, or black in dark mode. In a native app with a white
+    /// list that looks right by chance. Over Flutter content the scroll view
+    /// is Flutter's scroll-to-top helper, whose background is white, and
+    /// UIKit doesn't read it again after the first show, so the column was a
+    /// white band over any app colour. The same happens with UIKit's own
+    /// `setTabBarHidden`.
+    ///
+    /// While a Flutter tab is showing, the view is kept transparent, so the
+    /// column shows the app's own background. That's how it looks at launch,
+    /// before UIKit has created the view. UIKit shows and hides the view with
+    /// `isHidden` and never changes its alpha, so the alpha set here stays.
+    /// Native list tabs keep it as UIKit draws it.
+    private func observeVerticalBarPocket(_ store: CNMinTabStore) {
+        pocketObservers = [
+            // `@Published` sends the new value before it's stored.
+            store.$selection.sink { [weak self] index in
+                self?.syncVerticalBarPocket(selection: index)
+            },
+        ]
+        reduceTransparencyObserver = NotificationCenter.default.addObserver(
+            forName: UIAccessibility.reduceTransparencyStatusDidChangeNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in self?.syncVerticalBarPocket() }
+    }
+
+    private func stopObservingVerticalBarPocket() {
+        if pocketCleared { verticalBarPocket?.alpha = 1 }
+        pocketCleared = false
+        verticalBarPocket = nil
+        pocketObservers = []
+        if let observer = reduceTransparencyObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        reduceTransparencyObserver = nil
+    }
+
+    /// Makes the vertical bar's backing view transparent while a Flutter tab
+    /// shows with Reduce Transparency on, and gives it back to UIKit
+    /// otherwise. UIKit creates and shows the view while SwiftUI lays out
+    /// the tab bar, inside the root hosting view's layout pass, so
+    /// `CNTabHostingController` calls this right after that pass, before
+    /// the frame is drawn.
+    func syncVerticalBarPocket(selection: Int? = nil) {
+        let clear = presentedAsRoot
+            && UIAccessibility.isReduceTransparencyEnabled
+            && flutterTabSelected(selection)
+        guard clear else {
+            if pocketCleared { verticalBarPocket?.alpha = 1 }
+            pocketCleared = false
+            return
+        }
+        if verticalBarPocket?.window == nil, let root = hostController?.view, root.window != nil {
+            verticalBarPocket = Self.findVerticalBarPocket(
+                in: root, skipping: flutterContent?.viewController.view)
+        }
+        guard let pocket = verticalBarPocket else { return }
+        if pocket.alpha != 0 { pocket.alpha = 0 }
+        pocketCleared = true
+    }
+
+    /// Whether the selected tab (or `index`) shows the Flutter content: not
+    /// the search tab, and no native list (see `regularContent`).
+    private func flutterTabSelected(_ index: Int?) -> Bool {
+        guard flutterContent != nil, let store else { return false }
+        let i = index ?? store.selection
+        guard store.tabs.indices.contains(i) else { return false }
+        let tab = store.tabs[i]
+        return !tab.isSearch && (tab.listItems?.isEmpty ?? true)
+    }
+
+    /// UIKit's class is private, so it's found by name. Flutter's own views
+    /// are skipped.
+    private static func findVerticalBarPocket(in view: UIView, skipping skipped: UIView?) -> UIView? {
+        for subview in view.subviews where subview !== skipped {
+            if NSStringFromClass(type(of: subview)).hasSuffix("VerticalBarPocketView") {
+                return subview
+            }
+            if let found = findVerticalBarPocket(in: subview, skipping: skipped) {
+                return found
+            }
+        }
+        return nil
     }
 
     private func findFlutterVC(_ vc: UIViewController?) -> UIViewController? {
@@ -386,6 +486,18 @@ struct CNMinTabConfig {
 }
 
 // MARK: - SwiftUI view
+
+/// The tab bar's hosting controller. UIKit shows and hides the vertical
+/// bar's backing view while SwiftUI lays out the tab bar, in this view's
+/// layout pass; checking right after it clears a view UIKit has just
+/// created before it's drawn (#244).
+@available(iOS 26.0, *)
+final class CNTabHostingController: UIHostingController<CNMinimizingTabView> {
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        CNNativeTabBarManager.shared.syncVerticalBarPocket()
+    }
+}
 
 @available(iOS 26.0, *)
 struct CNMinimizingTabView: View {

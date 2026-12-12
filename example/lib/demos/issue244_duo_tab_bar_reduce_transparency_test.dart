@@ -2,12 +2,15 @@ import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:flutter/cupertino.dart'; // ignore: deprecated_member_use
 
 /// #244: on iPhone Duo, with Reduce Transparency on, the system vertical
-/// tab bar's column of `CNTabBarNative` (asRoot) was solid white over the
-/// app's own background.
+/// tab bar's column of `CNTabBarNative` (asRoot) turned solid white over the
+/// app's own background once the bar had been hidden and shown again. That
+/// white is a backing view UIKit adds behind the bar; while a Flutter tab
+/// shows, the package now keeps it transparent.
 ///
-/// Run on the iPhone Duo simulator, then turn Reduce Transparency on and
-/// off (Settings › Accessibility › Display & Text Size). The button hides
-/// the bar for a moment, to compare the column with the bar hidden.
+/// Run on the iPhone Duo simulator, turn Reduce Transparency on (Settings ›
+/// Accessibility › Display & Text Size), then hide and show the bar a few
+/// times. The column must stay green. The Calendar tab is a native list,
+/// where UIKit's backing view is kept as UIKit draws it.
 ///
 ///   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue244
 ///     [--dart-define=DARK=true]
@@ -42,7 +45,17 @@ class _Issue244DuoTabBarReduceTransparencyTestPageState
         onTabSelected: (_) {},
         tabs: const [
           CNTab(title: 'Home', sfSymbol: CNSymbol('house')),
-          CNTab(title: 'Calendar', sfSymbol: CNSymbol('calendar')),
+          CNTab(
+            title: 'Calendar',
+            sfSymbol: CNSymbol('calendar'),
+            nativeList: CNNativeList(
+              items: [
+                CNListItem(title: 'Today'),
+                CNListItem(title: 'Tomorrow'),
+                CNListItem(title: 'Next week'),
+              ],
+            ),
+          ),
           CNTab(title: 'Profile', sfSymbol: CNSymbol('person')),
         ],
       );
