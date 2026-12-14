@@ -101,6 +101,9 @@ class CupertinoTabBarSearchPlatformView: NSObject, FlutterPlatformView, UITabBar
         // A CNDotTabBar draws dot badges and names the tab buttons for
         // VoiceOver, as the plain bar does.
         let bar = CNDotTabBar(frame: .zero)
+        // The search tab, last, can be a glass button of its own, apart from
+        // the tab buttons the bar names.
+        bar.detachableTrailingItems = 1
         tabBar = bar
         bar.delegate = self
         bar.translatesAutoresizingMaskIntoConstraints = false

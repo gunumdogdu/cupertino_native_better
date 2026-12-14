@@ -209,8 +209,8 @@ final class CNDotTabBar: CNLabelFontTabBar {
 
   /// `CNTabBarItem.accessibilityIdentifier` by item index: what UI tests
   /// (XCUITest, Appium) find the tab by. Like [itemNames], the item carries
-  /// it, and the bar gives it to the item's tab button and action button,
-  /// the elements UI tests see and tap.
+  /// it, and the bar gives it to one tab button per item (or to the action
+  /// button over an action item), so a query by identifier finds one element.
   var itemIdentifiers: [Int: String] = [:] {
     didSet { if itemIdentifiers != oldValue { setNeedsLayout() } }
   }
@@ -219,11 +219,27 @@ final class CNDotTabBar: CNLabelFontTabBar {
   /// taken off.
   private let identifiedButtons = NSHashTable<UIView>.weakObjects()
 
+  /// How many items at the end the bar may draw on their own, apart from
+  /// the tab buttons: 1 for the search tab of a bar with a `searchItem`,
+  /// which is a glass button of its own on an iPhone (iOS 26.2) and a tab
+  /// button among the others on the iPhone Duo (iOS 27.1). Without it the
+  /// tab buttons, one fewer than the items, were never named or given their
+  /// identifiers.
+  var detachableTrailingItems = 0 {
+    didSet { if detachableTrailingItems != oldValue { setNeedsLayout() } }
+  }
+
   /// Names each tab button after its item and gives it the item's
   /// identifier. The buttons are found as the accessibility elements with
   /// the button trait, grouped by the view that holds them: the content and
   /// the selection lens each hold one button per item, in item order from
   /// left to right.
+  ///
+  /// Both copies are accessibility elements (iOS 26 and 27), so both get
+  /// the name, but only the content's copy gets the identifier: with both,
+  /// `app.buttons["tab_inbox"]` matches two elements and XCUITest can't tap
+  /// it. The content's copy is the one UIKit itself gives the item's
+  /// identifier. An action item's identifier is on its action button.
   private func applyItemNames() {
     guard let items,
           !itemNames.isEmpty || namedButtons.count > 0
@@ -242,7 +258,10 @@ final class CNDotTabBar: CNLabelFontTabBar {
     }
     walk(self)
     let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
-    for group in groups where group.buttons.count == items.count {
+    let counts: Set<Int> = [items.count, items.count - detachableTrailingItems]
+    let full = groups.filter { counts.contains($0.buttons.count) }
+    let content = full.last { !NSStringFromClass(type(of: $0.holder)).contains("Selected") } ?? full.last
+    for group in full {
       let ordered = group.buttons.sorted { rtl ? $0.frame.midX > $1.frame.midX : $0.frame.midX < $1.frame.midX }
       for (i, button) in ordered.enumerated() {
         if let name = itemNames[i], !name.isEmpty {
@@ -252,7 +271,8 @@ final class CNDotTabBar: CNLabelFontTabBar {
           button.accessibilityLabel = nil
           namedButtons.remove(button)
         }
-        if let id = itemIdentifiers[i], !id.isEmpty {
+        let id = group.holder === content?.holder && !itemActions.contains(i) ? itemIdentifiers[i] : nil
+        if let id, !id.isEmpty {
           if button.accessibilityIdentifier != id { button.accessibilityIdentifier = id }
           identifiedButtons.add(button)
         } else if identifiedButtons.contains(button) {
