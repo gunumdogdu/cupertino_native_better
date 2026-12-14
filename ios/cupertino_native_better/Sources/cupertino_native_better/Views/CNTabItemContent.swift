@@ -25,6 +25,8 @@ struct CNTabItemContent {
   var activeWeights: [String?] = []
   /// `CNTabBarItem.semanticLabel` per item ("" for none).
   var semanticLabels: [String] = []
+  /// `CNTabBarItem.accessibilityIdentifier` per item ("" for none).
+  var accessibilityIdentifiers: [String] = []
   var iconScale: CGFloat = UIScreen.main.scale
 
   init() {}
@@ -47,6 +49,7 @@ struct CNTabItemContent {
       return CGFloat(n.doubleValue)
     }
     semanticLabels = (dict["semanticLabels"] as? [Any] ?? []).map { ($0 as? String) ?? "" }
+    accessibilityIdentifiers = (dict["accessibilityIdentifiers"] as? [Any] ?? []).map { ($0 as? String) ?? "" }
     weights = (dict["sfSymbolWeights"] as? [Any] ?? []).map { $0 as? String }
     activeWeights = (dict["activeSfSymbolWeights"] as? [Any] ?? []).map { $0 as? String }
     if let scale = dict["iconScale"] as? NSNumber { iconScale = CGFloat(truncating: scale) }
@@ -68,6 +71,10 @@ struct CNTabItemContent {
 
   func semanticLabel(at i: Int) -> String? {
     i < semanticLabels.count && !semanticLabels[i].isEmpty ? semanticLabels[i] : nil
+  }
+
+  func accessibilityIdentifier(at i: Int) -> String? {
+    i < accessibilityIdentifiers.count && !accessibilityIdentifiers[i].isEmpty ? accessibilityIdentifiers[i] : nil
   }
 
   /// The item's image and selected image, in the plain bar's order.

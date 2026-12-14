@@ -79,6 +79,9 @@ class CupertinoTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelega
   /// `CNTabBarItem.semanticLabel` per item ("" for none): the name VoiceOver
   /// reads, which an icon-only tab has no other way to get (#132).
   private var currentSemanticLabels: [String] = []
+  /// `CNTabBarItem.accessibilityIdentifier` per item ("" for none): what UI
+  /// tests find the tab by.
+  private var currentAccessibilityIdentifiers: [String] = []
   /// The indices of the items that run an action instead of being selected
   /// (`CNTabBarItem.onPressed`, #131).
   private var currentActions: Set<Int> = []
@@ -1245,6 +1248,7 @@ channel.setMethodCallHandler { [weak self] call, result in
 
   private func readItemOptions(_ dict: [String: Any]) {
     currentSemanticLabels = (dict["semanticLabels"] as? [Any] ?? []).map { ($0 as? String) ?? "" }
+    currentAccessibilityIdentifiers = (dict["accessibilityIdentifiers"] as? [Any] ?? []).map { ($0 as? String) ?? "" }
     currentActions = Set((dict["actions"] as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.intValue })
     currentSymbolWeights = (dict["sfSymbolWeights"] as? [Any] ?? []).map { $0 as? String }
     currentActiveSymbolWeights = (dict["activeSfSymbolWeights"] as? [Any] ?? []).map { $0 as? String }
@@ -1284,21 +1288,26 @@ channel.setMethodCallHandler { [weak self] call, result in
       }
       bar.itemMenus = menus
 
-      // Action items and accessibility names (#131, #132).
+      // Action items, accessibility names (#131, #132) and identifiers.
       var actions = Set<Int>()
       var actionLabels: [Int: String] = [:]
       var names: [Int: String] = [:]
+      var identifiers: [Int: String] = [:]
       for (local, item) in (bar.items ?? []).enumerated() {
         let index = offset + local
         let name = index < currentSemanticLabels.count ? currentSemanticLabels[index] : ""
         item.accessibilityLabel = name.isEmpty ? nil : name
         if !name.isEmpty { names[local] = name }
+        let id = index < currentAccessibilityIdentifiers.count ? currentAccessibilityIdentifiers[index] : ""
+        item.accessibilityIdentifier = id.isEmpty ? nil : id
+        if !id.isEmpty { identifiers[local] = id }
         if currentActions.contains(index) {
           actions.insert(local)
           if let label = name.isEmpty ? item.title : name { actionLabels[local] = label }
         }
       }
       bar.itemNames = names
+      bar.itemIdentifiers = identifiers
       bar.itemActionLabels = actionLabels
       bar.itemActions = actions
       bar.onAction = { [weak self] local in

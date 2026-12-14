@@ -152,6 +152,7 @@ class CupertinoTabBarSearchPlatformView: NSObject, FlutterPlatformView, UITabBar
     private func buildTabItems() -> [UITabBarItem] {
         var items: [UITabBarItem] = []
         var names: [Int: String] = [:]
+        var identifiers: [Int: String] = [:]
 
         for i in 0..<content.count {
             let (image, selected) = content.images(at: i)
@@ -167,6 +168,10 @@ class CupertinoTabBarSearchPlatformView: NSObject, FlutterPlatformView, UITabBar
                 item.accessibilityLabel = name
                 names[i] = name
             }
+            if let id = content.accessibilityIdentifier(at: i) {
+                item.accessibilityIdentifier = id
+                identifiers[i] = id
+            }
             items.append(item)
         }
 
@@ -181,6 +186,7 @@ class CupertinoTabBarSearchPlatformView: NSObject, FlutterPlatformView, UITabBar
         searchItemIndex = items.count - 1
 
         tabBar?.itemNames = names
+        tabBar?.itemIdentifiers = identifiers
         return items
     }
 

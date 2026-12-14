@@ -207,12 +207,27 @@ final class CNDotTabBar: CNLabelFontTabBar {
   /// The buttons this bar named, so a name that goes away is taken off.
   private let namedButtons = NSHashTable<UIView>.weakObjects()
 
-  /// Names each tab button after its item. The buttons are found as the
-  /// accessibility elements with the button trait, grouped by the view that
-  /// holds them: the content and the selection lens each hold one button per
-  /// item, in item order from left to right.
+  /// `CNTabBarItem.accessibilityIdentifier` by item index: what UI tests
+  /// (XCUITest, Appium) find the tab by. Like [itemNames], the item carries
+  /// it, and the bar gives it to the item's tab button and action button,
+  /// the elements UI tests see and tap.
+  var itemIdentifiers: [Int: String] = [:] {
+    didSet { if itemIdentifiers != oldValue { setNeedsLayout() } }
+  }
+
+  /// The buttons this bar gave an identifier, so one that goes away is
+  /// taken off.
+  private let identifiedButtons = NSHashTable<UIView>.weakObjects()
+
+  /// Names each tab button after its item and gives it the item's
+  /// identifier. The buttons are found as the accessibility elements with
+  /// the button trait, grouped by the view that holds them: the content and
+  /// the selection lens each hold one button per item, in item order from
+  /// left to right.
   private func applyItemNames() {
-    guard let items, !itemNames.isEmpty || namedButtons.count > 0 else { return }
+    guard let items,
+          !itemNames.isEmpty || namedButtons.count > 0
+            || !itemIdentifiers.isEmpty || identifiedButtons.count > 0 else { return }
     var groups: [(holder: UIView, buttons: [UIView])] = []
     func walk(_ view: UIView) {
       var buttons: [UIView] = []
@@ -236,6 +251,13 @@ final class CNDotTabBar: CNLabelFontTabBar {
         } else if namedButtons.contains(button) {
           button.accessibilityLabel = nil
           namedButtons.remove(button)
+        }
+        if let id = itemIdentifiers[i], !id.isEmpty {
+          if button.accessibilityIdentifier != id { button.accessibilityIdentifier = id }
+          identifiedButtons.add(button)
+        } else if identifiedButtons.contains(button) {
+          button.accessibilityIdentifier = nil
+          identifiedButtons.remove(button)
         }
       }
     }
@@ -269,6 +291,9 @@ final class CNDotTabBar: CNLabelFontTabBar {
       }
       button.isHidden = false
       button.accessibilityLabel = itemActionLabels[i] ?? items[i].title
+      // The button takes the item's taps, so UI tests must find it, not the
+      // item under it.
+      button.accessibilityIdentifier = itemIdentifiers[i]
       let frame = buttonFrame(in: slots[i])
       if button.frame != frame { button.frame = frame }
       if let at = subviews.firstIndex(of: button),

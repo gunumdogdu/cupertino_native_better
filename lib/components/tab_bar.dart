@@ -44,6 +44,7 @@ class CNTabBarItem {
     this.activeImageAsset,
     this.menuItems,
     this.semanticLabel,
+    this.accessibilityIdentifier,
     this.onPressed,
   });
 
@@ -57,6 +58,17 @@ class CNTabBarItem {
   /// "Inbox, tab, 1 of 3". On iOS it is the item's `accessibilityLabel`; on
   /// macOS the description of the tab's image.
   final String? semanticLabel;
+
+  /// The identifier UI tests (XCUITest, Appium) use to find the item.
+  ///
+  /// Unlike [label] and [semanticLabel] it doesn't change with the app's
+  /// language, and VoiceOver doesn't read it. On iOS it is the
+  /// `UITabBarItem`'s `accessibilityIdentifier`, and that of the tab's button
+  /// in the bar (and of the button over an item with [onPressed], which takes
+  /// its taps); in the Flutter fallback the item's `Semantics.identifier`.
+  /// `NSSegmentedControl` has no identifier per segment, so the macOS bar
+  /// doesn't use it.
+  final String? accessibilityIdentifier;
 
   /// Makes the item an action, such as Compose or New, instead of a tab.
   ///
@@ -1155,6 +1167,8 @@ class _CNTabBarState extends State<CNTabBar> {
     _lastItemOptionsKey = jsonEncode(<String, Object?>{
       if (params.containsKey('semanticLabels'))
         'semanticLabels': params['semanticLabels'],
+      if (params.containsKey('accessibilityIdentifiers'))
+        'accessibilityIdentifiers': params['accessibilityIdentifiers'],
       if (params.containsKey('actions')) 'actions': params['actions'],
     });
     _lastSplit = widget.split;
@@ -1236,8 +1250,9 @@ class _CNTabBarState extends State<CNTabBar> {
     ];
   }
 
-  /// The accessibility names and action items, sent with the items; empty
-  /// when no item has either, so bars without them send nothing new.
+  /// The accessibility names and identifiers and the action items, sent with
+  /// the items; empty when no item has any, so bars without them send
+  /// nothing new.
   static Map<String, Object?> _itemOptions(List<CNTabBarItem> items) => {
     if (items.any(
       (e) => e.icon?.weight != null || e.activeIcon?.weight != null,
@@ -1249,6 +1264,10 @@ class _CNTabBarState extends State<CNTabBar> {
     },
     if (items.any((e) => (e.semanticLabel ?? '').isNotEmpty))
       'semanticLabels': [for (final e in items) e.semanticLabel ?? ''],
+    if (items.any((e) => (e.accessibilityIdentifier ?? '').isNotEmpty))
+      'accessibilityIdentifiers': [
+        for (final e in items) e.accessibilityIdentifier ?? '',
+      ],
     if (items.any((e) => e.onPressed != null))
       'actions': [
         for (var i = 0; i < items.length; i++)
@@ -1643,6 +1662,13 @@ class _CNTabBarState extends State<CNTabBar> {
     );
   }
 
+  /// Gives an item its [CNTabBarItem.accessibilityIdentifier], for UI tests.
+  static Widget _withIdentifier(CNTabBarItem item, Widget child) {
+    final id = item.accessibilityIdentifier;
+    if (id == null || id.isEmpty) return child;
+    return Semantics(identifier: id, child: child);
+  }
+
   /// Builds the Flutter fallback for non-iOS 26+ platforms.
   /// Includes search functionality when searchItem is provided.
   Widget _buildFlutterFallback(BuildContext context) {
@@ -1655,13 +1681,19 @@ class _CNTabBarState extends State<CNTabBar> {
         items: [
           for (final item in widget.items)
             BottomNavigationBarItem(
-              icon: _withSemanticLabel(
+              icon: _withIdentifier(
                 item,
-                _withBadge(item, _buildTabIcon(item, isActive: false)),
+                _withSemanticLabel(
+                  item,
+                  _withBadge(item, _buildTabIcon(item, isActive: false)),
+                ),
               ),
-              activeIcon: _withSemanticLabel(
+              activeIcon: _withIdentifier(
                 item,
-                _withBadge(item, _buildTabIcon(item, isActive: true)),
+                _withSemanticLabel(
+                  item,
+                  _withBadge(item, _buildTabIcon(item, isActive: true)),
+                ),
               ),
               label: item.label,
             ),
@@ -1795,52 +1827,55 @@ class _CNTabBarState extends State<CNTabBar> {
         children: [
           for (int i = 0; i < widget.items.length; i++)
             Flexible(
-              child: GestureDetector(
-                onTap: () => _onFallbackTap(i),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _withBadge(
-                        widget.items[i],
-                        SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: FittedBox(
-                            child: _buildTabIcon(
-                              widget.items[i],
-                              isActive: widget.currentIndex == i,
+              child: _withIdentifier(
+                widget.items[i],
+                GestureDetector(
+                  onTap: () => _onFallbackTap(i),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _withBadge(
+                          widget.items[i],
+                          SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: FittedBox(
+                              child: _buildTabIcon(
+                                widget.items[i],
+                                isActive: widget.currentIndex == i,
+                              ),
                             ),
                           ),
+                          inline: true,
                         ),
-                        inline: true,
-                      ),
-                      if (widget.items[i].label != null &&
-                          widget.items[i].label!.isNotEmpty) ...[
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            widget.items[i].label!,
-                            style: TextStyle(
-                              fontFamily: widget.labelFontFamily,
-                              fontSize: widget.labelFontSize ?? 12,
-                              fontWeight: widget.currentIndex == i
-                                  ? FontWeight.w600
-                                  : FontWeight.normal,
-                              color: widget.currentIndex == i
-                                  ? tintColor
-                                  : CupertinoColors.inactiveGray,
+                        if (widget.items[i].label != null &&
+                            widget.items[i].label!.isNotEmpty) ...[
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              widget.items[i].label!,
+                              style: TextStyle(
+                                fontFamily: widget.labelFontFamily,
+                                fontSize: widget.labelFontSize ?? 12,
+                                fontWeight: widget.currentIndex == i
+                                    ? FontWeight.w600
+                                    : FontWeight.normal,
+                                color: widget.currentIndex == i
+                                    ? tintColor
+                                    : CupertinoColors.inactiveGray,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
                             ),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
                           ),
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),

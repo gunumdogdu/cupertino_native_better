@@ -1083,6 +1083,20 @@ names an icon-only tab without showing a title:
 CNTabBarItem(imageAsset: CNImageAsset('assets/icons/inbox.png'), semanticLabel: 'Inbox')
 ```
 
+#### Identifiers for UI tests
+
+`accessibilityIdentifier` is what XCUITest and Appium find a tab by. It stays
+the same in every language and VoiceOver doesn't read it:
+
+```dart
+CNTabBarItem(icon: CNSymbol('tray'), label: 'Inbox', accessibilityIdentifier: 'tab_inbox')
+```
+
+On iOS the tab's button carries it, and for an item with `onPressed` the
+button over the item that takes its taps. The Flutter fallback sets it as
+the item's `Semantics.identifier`. The macOS bar doesn't use it, as
+`NSSegmentedControl` has no identifier per segment.
+
 A bar given a `height` keeps its own, taller height on iOS 26, as a squeezed
 iOS 26 bar puts its labels over its icons. A bar with no labels has nothing
 to squeeze and uses the given `height` on iOS 26 too.

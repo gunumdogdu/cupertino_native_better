@@ -1,3 +1,12 @@
+## Unreleased
+
+> A `CNTabBar` item can carry an `accessibilityIdentifier`, so UI tests (XCUITest, Appium) can find each tab and action item without depending on its label or the app's language.
+
+### Added — accessibility identifiers on tab bar items
+- **The need.** A tab could be named for VoiceOver (`semanticLabel`, #132), but had no identifier. UI tests had to find tabs by their label, which changes with the app's language, or by position. An icon-only tab, or an action item such as a split bar's Search capsule, had nothing stable to find it by.
+- **The option.** `CNTabBarItem(accessibilityIdentifier: 'tab_inbox')`. On iOS it is the `UITabBarItem`'s `accessibilityIdentifier`, and the bar gives it to the tab's button after each layout, as it does for names (#140). For an item with `onPressed` the clear button over the item, which takes its taps, carries it too, so a test that finds the item taps the action. It works on the plain bar, the split bar and the bar with a `searchItem`. In the Flutter fallback it is the item's `Semantics.identifier`. VoiceOver doesn't read it. `NSSegmentedControl` has no identifier per segment, so the macOS bar doesn't use it.
+- **Checked.** Dart tests cover the identifiers sent at creation and with `setItems`, no new call when they don't change, nothing sent for a bar without them, and the fallback's `Semantics.identifier`. The example app builds for the iOS simulator with the Swift changes.
+
 ## 2.22.1
 
 > On iPhone Duo with Reduce Transparency on, the column behind `CNTabBarNative`'s vertical tab bar keeps the app's background after the bar is hidden and shown again, instead of turning white (#244). An inline `CNDatePicker` in a `showCupertinoModalPopup` no longer freezes the app when the popup is closed by tapping outside it (#247).
