@@ -1,3 +1,25 @@
+## 2.24.0
+
+> A `CNGlassButtonGroup` draws a `customIcon` at its `customIconSize`, as `CNButton` does (#251). A new option, `CNIconFit.emBox`, draws a `customIcon` as Flutter's `Icon` draws it, so narrow glyphs such as `add` and `close` keep the proportions their font gives them (#252). A `CNButton` or `CNIcon` whose custom icon changes while it's showing now shows the new one.
+
+### Fixed — `CNGlassButtonGroup` ignored `customIconSize` (#251)
+- **The bug.** A `customIcon` in a `CNGlassButtonGroup` was always 20 pt, whatever `CNButtonDataConfig.customIconSize` said (or `CNButtonConfig.customIconSize` in a group made `fromWidgets`). `CNButton` with the same config used it.
+- **Why.** The group rendered the icon at the size of the button's SF Symbol (`icon.size`, 20 without one) and sent no size for it, so the native button used 20 as well. The Flutter fallback (iOS before 26, other platforms) dropped the size too.
+- **The fix.** The group renders the icon at `customIconSize` and sends that size, natively and in the fallback, and a new size reaches a group that's already showing.
+- **Checked.** On the iPhone 17 Pro simulator (iOS 26.2), at 12, 20 and 30 the group's plus measures 12, 20 and 29.3 pt, the same as a `CNButton` beside it; before, 20 pt at each size. Dart tests cover the size sent at creation, the update when it changes, and the fallback.
+
+### Added — `CNIconFit`, how a custom icon fills its square (#252)
+- **The need.** A `customIcon` is drawn into a square of its size, and its visible ink was scaled to fill that square, so every glyph came out as large as it could, whatever room its font gives it. Icon fonts such as Material's draw narrow glyphs with room around them: `add` and `close` use about 14 of 24 units, `settings` about 19. Filled to the same square, `add` and `close` came out 1.6 to 1.7 times as wide as Flutter's `Icon` draws them, and larger and bolder than the icons beside them. SF Symbols keep each symbol's proportions.
+- **The option.** `customIconFit: CNIconFit.emBox` draws the glyph's em box into the square, as `Icon` lays it out, so a row of icons from one font keeps its proportions. A glyph whose ink reaches past its em box is scaled down to fit. `CNIconFit.ink` stays the default, so apps look the same until they opt in. Every component that takes a `customIcon` has it: `CNButtonConfig.customIconFit`, `CNButtonDataConfig.customIconFit`, `CNPopupMenuButton.buttonCustomIconFit`, and `customIconFit` on `CNPopupMenuItem`, `CNPopupMenuSubmenu`, `CNTabBarItem` (and so `CNTabRail`), `CNIcon`, `CNSidebarItem`, `CNToolbarButton`, `CNToolbarSegment` and `CNToolbarMenu`.
+- **Checked.** On the iPhone 17 Pro simulator (iOS 26.2), at 18 pt: with `emBox`, a `CNIcon`'s `add`, `close` and `settings` measure 10.7, 10.0 and 14.0 pt, in the same place as Flutter's `Icon` draws them (10.7, 10.0 and 14.0); with `ink`, about 17.3 pt each. Switching the option while the app runs updates buttons, button groups, menu buttons, menu items, tab bars and icons. A Dart test renders Material's `add`, `close` and `settings` with both fits and checks the em box against `Icon`'s layout, within a pixel.
+
+### Fixed — a custom icon changed while showing kept its old look
+- **`CNButton`.** A new `customIconSize` didn't render the icon again: the button only compared the `IconData`. It now compares its size and fit too.
+- **`CNIcon`.** The native view takes its image only when it's created, so a `CNIcon` whose `customIcon` or `imageAsset` changed kept showing the first one. A new image now creates the view again.
+- **Checked.** A Dart test changes a `CNButton`'s size and then its fit and sees the icon sent again each time, and nothing when neither changes; it fails on the old comparison. On the simulator, `CNIcon`s switch between the fits back and forth. Found while checking #252.
+
+Thanks to @bernd70 for #251 and #252, with the cause pinned down in both.
+
 ## 2.23.0
 
 > A `CNTabBar` item can carry an `accessibilityIdentifier`, so UI tests (XCUITest, Appium) can find each tab and action item without depending on its label or the app's language (#249). The bar with a `searchItem` names its tab buttons after their `semanticLabel`, as the other bars do.

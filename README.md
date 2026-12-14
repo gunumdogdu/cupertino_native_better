@@ -107,7 +107,7 @@
 
 ```yaml
 dependencies:
-  cupertino_native_better: ^2.23.0
+  cupertino_native_better: ^2.24.0
 ```
 
 The deployment targets are iOS&nbsp;15.0 and macOS&nbsp;12.0. Liquid Glass needs iOS&nbsp;26 or macOS&nbsp;26. Below iOS&nbsp;26 the widgets fall back to Cupertino widgets; on macOS they stay AppKit controls on every version. See [Platform Fallbacks](#platform-fallbacks).
@@ -1611,6 +1611,32 @@ macOS: buttons, glass button groups, icons, menu and popup items, segmented
 controls, tab bars, `CNTabBarNative`, sidebars, toolbars, search bars,
 sheets and popovers. Without a weight a symbol is drawn as before.
 
+#### Custom icon fit
+
+A `customIcon` is drawn into a square of its size (`customIconSize` on
+buttons and button groups, 20 points by default). By default its visible ink
+fills the square, so every glyph comes out as large as it can: Material's
+`add` fills an 18 pt square as fully as `settings`. `CNIconFit.emBox` (2.24)
+draws the glyph's em box into the square instead, as Flutter's `Icon` does,
+so icons from one font keep their proportions, as SF Symbols do:
+
+```dart
+CNButton.icon(
+  customIcon: Icons.add,
+  config: const CNButtonConfig(
+    customIconSize: 18,
+    customIconFit: CNIconFit.emBox,
+  ),
+  onPressed: () {},
+)
+```
+
+Every component that takes a `customIcon` has the option:
+`CNButtonConfig.customIconFit`, `CNButtonDataConfig.customIconFit`,
+`CNPopupMenuButton.buttonCustomIconFit`, and `customIconFit` on
+`CNPopupMenuItem`, `CNPopupMenuSubmenu`, `CNTabBarItem`, `CNIcon`,
+`CNSidebarItem`, `CNToolbarButton`, `CNToolbarSegment` and `CNToolbarMenu`.
+
 ### Button Styles
 
 ```dart
@@ -2202,7 +2228,7 @@ addTearDown(PlatformVersion.reset);
    cupertino_native_plus: ^x.x.x
 
    # After
-   cupertino_native_better: ^2.23.0
+   cupertino_native_better: ^2.24.0
    ```
 
 2. Update imports:
