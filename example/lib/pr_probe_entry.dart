@@ -251,6 +251,10 @@
 //     --dart-define=KIND=0
 //     (PR #249, CNTabBarItem.accessibilityIdentifier; KIND 0 plain, 1 split,
 //     2 with a search tab)
+//   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue251
+//     (#251 and #252, the size of a customIcon: CNGlassButtonGroup's
+//     customIconSize, and narrow glyphs scaled to their ink; EMBOX=true
+//     starts with CNIconFit.emBox)
 //
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=gauge
 //     (2.3.0: CNGauge; AUTO=true moves the value every 2.5 s through the
@@ -323,6 +327,7 @@ import 'demos/issue243_popover_on_row_selected_test.dart';
 import 'demos/issue244_duo_tab_bar_reduce_transparency_test.dart';
 import 'demos/issue247_date_picker_popup_dismiss_test.dart';
 import 'demos/pr249_tab_bar_identifiers_test.dart';
+import 'demos/issue251_252_custom_icon_size_test.dart';
 import 'demos/issue226_foldable_cold_start_test.dart';
 import 'demos/issue227_tab_rail_press_labels_test.dart';
 import 'demos/issue229_glass_glow_seam_test.dart';
@@ -515,6 +520,11 @@ class _ProbeApp extends StatelessWidget {
     }
     if (_probe == 'issue247') {
       return const Issue247DatePickerPopupDismissTestPage();
+    }
+    if (_probe == 'issue251') {
+      return const Issue251CustomIconSizeTestPage(
+        initialEmBox: bool.fromEnvironment('EMBOX'),
+      );
     }
     if (_probe == 'pr249') {
       return const Pr249TabBarIdentifiersTestPage(
