@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../channel/params.dart';
+import '../style/icon_fit.dart';
 import '../style/sf_symbol.dart';
 import '../style/tab_bar_search_item.dart' show CNTabBarSearchController;
 import '../utils/cupertino_ui_bridge.dart';
@@ -139,6 +140,7 @@ class CNToolbarButton extends CNToolbarItem {
     required this.label,
     this.icon,
     this.customIcon,
+    this.customIconFit = CNIconFit.ink,
     this.imageAsset,
     this.tooltip,
     this.enabled = true,
@@ -160,6 +162,12 @@ class CNToolbarButton extends CNToolbarItem {
 
   /// An icon font glyph shown on the button, rendered by Flutter.
   final IconData? customIcon;
+
+  /// How [customIcon] fills its square: its visible ink ([CNIconFit.ink],
+  /// the default) or its em box, as Flutter's `Icon` draws it
+  /// ([CNIconFit.emBox]), so narrow glyphs keep the proportions their font
+  /// gives them.
+  final CNIconFit customIconFit;
 
   /// An image (PNG, JPG or SVG asset, or bytes) shown on the button. A
   /// single-colour image without a colour takes the toolbar's colour, as a
@@ -205,6 +213,7 @@ class CNToolbarSegment {
     required this.label,
     this.icon,
     this.customIcon,
+    this.customIconFit = CNIconFit.ink,
     this.imageAsset,
     this.tooltip,
     this.enabled = true,
@@ -220,6 +229,12 @@ class CNToolbarSegment {
 
   /// An icon font glyph, rendered by Flutter.
   final IconData? customIcon;
+
+  /// How [customIcon] fills its square: its visible ink ([CNIconFit.ink],
+  /// the default) or its em box, as Flutter's `Icon` draws it
+  /// ([CNIconFit.emBox]), so narrow glyphs keep the proportions their font
+  /// gives them.
+  final CNIconFit customIconFit;
 
   /// An image asset or bytes.
   final CNImageAsset? imageAsset;
@@ -303,6 +318,7 @@ class CNToolbarMenu extends CNToolbarItem {
     required this.items,
     this.icon,
     this.customIcon,
+    this.customIconFit = CNIconFit.ink,
     this.imageAsset,
     this.tooltip,
     this.enabled = true,
@@ -323,6 +339,12 @@ class CNToolbarMenu extends CNToolbarItem {
 
   /// An icon font glyph, rendered by Flutter.
   final IconData? customIcon;
+
+  /// How [customIcon] fills its square: its visible ink ([CNIconFit.ink],
+  /// the default) or its em box, as Flutter's `Icon` draws it
+  /// ([CNIconFit.emBox]), so narrow glyphs keep the proportions their font
+  /// gives them.
+  final CNIconFit customIconFit;
 
   /// An image asset or bytes.
   final CNImageAsset? imageAsset;
@@ -642,7 +664,7 @@ class _MacToolbarWindow {
 void debugResetCNToolbarWindow() => _MacToolbarWindow.instance.debugReset();
 
 /// Key of a rendered custom icon.
-typedef _IconKey = ({IconData icon, double size});
+typedef _IconKey = ({IconData icon, double size, CNIconFit fit});
 
 class _CNToolbarState extends State<CNToolbar> with ModalHideMixin<CNToolbar> {
   @override
@@ -826,15 +848,16 @@ class _CNToolbarState extends State<CNToolbar> with ModalHideMixin<CNToolbar> {
   /// without awaiting anything when everything is ready.
   Future<void> _prepareResources() async {
     final pending = <Future<void>>[];
-    void icon(IconData? data) {
+    void icon(IconData? data, CNIconFit fit) {
       if (data == null) return;
-      final key = (icon: data, size: _kToolbarIconSize);
+      final key = (icon: data, size: _kToolbarIconSize, fit: fit);
       if (_iconBytes.containsKey(key)) return;
       _iconBytes[key] = null;
       pending.add(
         iconDataToImageBytes(
           data,
           size: _kToolbarIconSize,
+          fit: fit,
         ).then((bytes) => _iconBytes[key] = bytes),
       );
     }
@@ -853,10 +876,10 @@ class _CNToolbarState extends State<CNToolbar> with ModalHideMixin<CNToolbar> {
     for (final item in widget.items) {
       switch (item) {
         case CNToolbarButton():
-          icon(item.customIcon);
+          icon(item.customIcon, item.customIconFit);
           asset(item.imageAsset);
         case CNToolbarMenu():
-          icon(item.customIcon);
+          icon(item.customIcon, item.customIconFit);
           asset(item.imageAsset);
           for (final e in walkPopupMenuEntries(item.items)) {
             final key = popupMenuIconKey(e);
@@ -867,6 +890,7 @@ class _CNToolbarState extends State<CNToolbar> with ModalHideMixin<CNToolbar> {
                   key.icon,
                   size: key.size,
                   color: key.color,
+                  fit: key.fit,
                 ).then((bytes) => _menuIconBytes[key] = bytes),
               );
             }
@@ -874,7 +898,7 @@ class _CNToolbarState extends State<CNToolbar> with ModalHideMixin<CNToolbar> {
           }
         case CNToolbarSegmentedGroup():
           for (final s in item.segments) {
-            icon(s.customIcon);
+            icon(s.customIcon, s.customIconFit);
             asset(s.imageAsset);
           }
         default:
@@ -888,6 +912,7 @@ class _CNToolbarState extends State<CNToolbar> with ModalHideMixin<CNToolbar> {
     BuildContext context, {
     CNSymbol? icon,
     IconData? customIcon,
+    CNIconFit customIconFit = CNIconFit.ink,
     CNImageAsset? imageAsset,
   }) {
     int? color(Color? c) => resolveColorToArgb(c, context);
@@ -903,7 +928,12 @@ class _CNToolbarState extends State<CNToolbar> with ModalHideMixin<CNToolbar> {
       };
     }
     if (customIcon != null) {
-      final bytes = _iconBytes[(icon: customIcon, size: _kToolbarIconSize)];
+      final bytes =
+          _iconBytes[(
+            icon: customIcon,
+            size: _kToolbarIconSize,
+            fit: customIconFit,
+          )];
       if (bytes != null) {
         return {'customIconBytes': bytes, 'color': color(icon?.color)};
       }
@@ -938,6 +968,7 @@ class _CNToolbarState extends State<CNToolbar> with ModalHideMixin<CNToolbar> {
               context,
               icon: item.icon,
               customIcon: item.customIcon,
+              customIconFit: item.customIconFit,
               imageAsset: item.imageAsset,
             ),
             'tooltip': item.tooltip,
@@ -959,6 +990,7 @@ class _CNToolbarState extends State<CNToolbar> with ModalHideMixin<CNToolbar> {
                     context,
                     icon: s.icon,
                     customIcon: s.customIcon,
+                    customIconFit: s.customIconFit,
                     imageAsset: s.imageAsset,
                   ),
                   'tooltip': s.tooltip,
@@ -992,6 +1024,7 @@ class _CNToolbarState extends State<CNToolbar> with ModalHideMixin<CNToolbar> {
               context,
               icon: item.icon,
               customIcon: item.customIcon,
+              customIconFit: item.customIconFit,
               imageAsset: item.imageAsset,
             ),
             'tooltip': item.tooltip,

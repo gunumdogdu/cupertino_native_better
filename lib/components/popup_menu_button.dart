@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../channel/params.dart';
 import '../style/button_style.dart';
+import '../style/icon_fit.dart';
 import '../style/image_placement.dart';
 import '../style/sf_symbol.dart';
 import '../utils/cupertino_ui_bridge.dart';
@@ -38,6 +39,7 @@ class CNPopupMenuItem extends CNPopupMenuEntry {
     this.subtitle,
     this.icon,
     this.customIcon,
+    this.customIconFit = CNIconFit.ink,
     this.imageAsset,
     this.iconColor,
     this.enabled = true,
@@ -63,6 +65,12 @@ class CNPopupMenuItem extends CNPopupMenuEntry {
   /// Optional custom icon from CupertinoIcons, Icons, or any IconData.
   /// If provided, this takes precedence over [icon] but not [imageAsset].
   final IconData? customIcon;
+
+  /// How [customIcon] fills its square: its visible ink ([CNIconFit.ink],
+  /// the default) or its em box, as Flutter's `Icon` draws it
+  /// ([CNIconFit.emBox]), so narrow glyphs keep the proportions their font
+  /// gives them.
+  final CNIconFit customIconFit;
 
   /// Optional image asset (SVG, PNG, etc.) shown before the label.
   /// If provided, this takes precedence over [icon] and [customIcon].
@@ -156,6 +164,7 @@ class CNPopupMenuSubmenu extends CNPopupMenuEntry {
     this.subtitle,
     this.icon,
     this.customIcon,
+    this.customIconFit = CNIconFit.ink,
     this.imageAsset,
     this.iconColor,
     this.enabled = true,
@@ -183,6 +192,12 @@ class CNPopupMenuSubmenu extends CNPopupMenuEntry {
   /// Optional custom icon from CupertinoIcons, Icons, or any IconData.
   /// If provided, this takes precedence over [icon] but not [imageAsset].
   final IconData? customIcon;
+
+  /// How [customIcon] fills its square: its visible ink ([CNIconFit.ink],
+  /// the default) or its em box, as Flutter's `Icon` draws it
+  /// ([CNIconFit.emBox]), so narrow glyphs keep the proportions their font
+  /// gives them.
+  final CNIconFit customIconFit;
 
   /// Optional image asset (SVG, PNG, etc.) shown before the label.
   /// If provided, this takes precedence over [icon] and [customIcon].
@@ -233,6 +248,7 @@ class CNPopupMenuButton extends StatefulWidget {
     this.semanticLabel,
     this.buttonIcon,
     this.buttonCustomIcon,
+    this.buttonCustomIconFit = CNIconFit.ink,
     this.buttonCustomIconColor,
     this.buttonImageAsset,
     this.imagePlacement = CNImagePlacement.leading,
@@ -262,6 +278,7 @@ class CNPopupMenuButton extends StatefulWidget {
     super.key,
     this.buttonIcon,
     this.buttonCustomIcon,
+    this.buttonCustomIconFit = CNIconFit.ink,
     this.buttonCustomIconColor,
     this.buttonImageAsset,
     required this.items,
@@ -316,6 +333,12 @@ class CNPopupMenuButton extends StatefulWidget {
   /// Optional custom icon from CupertinoIcons, Icons, or any IconData for the button.
   /// If provided, this takes precedence over [buttonIcon] but not [buttonImageAsset].
   final IconData? buttonCustomIcon;
+
+  /// How [buttonCustomIcon] fills its square: its visible ink
+  /// ([CNIconFit.ink], the default) or its em box, as Flutter's `Icon` draws
+  /// it ([CNIconFit.emBox]), so narrow glyphs keep the proportions their font
+  /// gives them.
+  final CNIconFit buttonCustomIconFit;
 
   /// Optional color for the [buttonCustomIcon].
   ///
@@ -788,12 +811,12 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
   /// Everything [_PopupPrep] is made from.
   String _prepKey() {
     final buttonIconKey =
-        '${widget.buttonImageAsset?.assetPath}_${widget.buttonImageAsset?.imageData?.length ?? 0}_${widget.buttonCustomIcon?.hashCode ?? 0}_${widget.buttonCustomIconColor?.toARGB32() ?? 0}_${widget.buttonIcon?.size}';
+        '${widget.buttonImageAsset?.assetPath}_${widget.buttonImageAsset?.imageData?.length ?? 0}_${widget.buttonCustomIcon?.hashCode ?? 0}_${widget.buttonCustomIconFit.name}_${widget.buttonCustomIconColor?.toARGB32() ?? 0}_${widget.buttonIcon?.size}';
     final menuIconsKey = walkPopupMenuEntries(widget.items)
         .map((e) {
           final v = popupMenuEntryVisual(e);
           if (v != null) {
-            return '${v.imageAsset?.assetPath}_${v.imageAsset?.imageData?.length ?? 0}_${v.customIcon?.hashCode ?? 0}_${v.iconColor?.toARGB32() ?? 0}';
+            return '${v.imageAsset?.assetPath}_${v.imageAsset?.imageData?.length ?? 0}_${v.customIcon?.hashCode ?? 0}_${v.customIconFit.name}_${v.iconColor?.toARGB32() ?? 0}';
           }
           return '';
         })
@@ -812,6 +835,7 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
       icon: icon,
       size: widget.buttonIcon?.size ?? 20.0,
       color: widget.buttonCustomIconColor ?? CupertinoColors.white,
+      fit: widget.buttonCustomIconFit,
     );
   }
 
@@ -875,7 +899,12 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
       _remember(
         _renderedIcons,
         key,
-        await iconDataToImageBytes(key.icon, size: key.size, color: key.color),
+        await iconDataToImageBytes(
+          key.icon,
+          size: key.size,
+          color: key.color,
+          fit: key.fit,
+        ),
       );
     }
     await Future.wait(
@@ -1085,12 +1114,12 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
   /// Icons stay in: `setItems` doesn't carry the menu's custom icons.
   String _viewKeyString() {
     final buttonIconKey =
-        '${widget.round}_${widget.buttonIcon?.name}_${widget.buttonImageAsset?.assetPath}_${widget.buttonImageAsset?.imageData?.length ?? 0}_${widget.buttonCustomIcon?.hashCode ?? 0}';
+        '${widget.round}_${widget.buttonIcon?.name}_${widget.buttonImageAsset?.assetPath}_${widget.buttonImageAsset?.imageData?.length ?? 0}_${widget.buttonCustomIcon?.hashCode ?? 0}_${widget.buttonCustomIconFit.name}';
     final itemsKey = walkPopupMenuEntries(widget.items)
         .map((e) {
           final v = popupMenuEntryVisual(e);
           if (v != null) {
-            return '${v.icon?.name}_${v.imageAsset?.assetPath}_${v.imageAsset?.imageData?.length ?? 0}_${v.customIcon?.hashCode ?? 0}';
+            return '${v.icon?.name}_${v.imageAsset?.assetPath}_${v.imageAsset?.imageData?.length ?? 0}_${v.customIcon?.hashCode ?? 0}_${v.customIconFit.name}';
           }
           return 'divider';
         })

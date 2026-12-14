@@ -19,6 +19,7 @@ import 'package:flutter/services.dart';
 import '../channel/params.dart';
 import '../style/button_style.dart';
 import '../style/glass_effect.dart';
+import '../style/icon_fit.dart';
 import '../style/image_placement.dart';
 import '../style/sf_symbol.dart';
 import '../utils/cupertino_ui_bridge.dart';
@@ -116,6 +117,12 @@ class CNButtonConfig {
   /// This only affects custom icons from IconData (CupertinoIcons, Icons, etc.).
   /// For SF Symbols, use [CNSymbol.size]. For image assets, use [CNImageAsset.size].
   final double? customIconSize;
+
+  /// How a `customIcon` fills its [customIconSize] square: its visible ink
+  /// ([CNIconFit.ink], the default) or its em box, as Flutter's `Icon` draws
+  /// it ([CNIconFit.emBox]), so narrow glyphs keep the proportions their font
+  /// gives them.
+  final CNIconFit customIconFit;
 
   /// Whether the button responds to user interaction.
   ///
@@ -230,6 +237,7 @@ class CNButtonConfig {
     this.glassEffectInteractive = true,
     this.maxLines = 1,
     this.customIconSize,
+    this.customIconFit = CNIconFit.ink,
     this.interaction = true,
     this.labelFontFamily,
     this.labelFontSize,
@@ -394,6 +402,8 @@ class _CNButtonState extends State<CNButton>
   String? _lastImageAssetPath;
   Uint8List? _lastImageAssetData;
   IconData? _lastCustomIcon;
+  // The custom icon's size and fit, the other things its bytes depend on.
+  String? _lastCustomIconLook;
   int? _lastBadgeCount;
   bool? _lastInteraction;
   String? _lastSemanticLabel;
@@ -458,6 +468,9 @@ class _CNButtonState extends State<CNButton>
       _measuredSizes.remove(_measuredSizes.keys.first);
     }
   }
+
+  String get _customIconLook =>
+      '${widget.config.customIconSize}|${widget.config.customIconFit.name}';
 
   bool get _hasImage =>
       widget.imageAsset != null ||
@@ -603,7 +616,11 @@ class _CNButtonState extends State<CNButton>
     if (widget.customIcon != null) {
       final customIconSize = widget.config.customIconSize ?? 20.0;
       return FutureBuilder<Uint8List?>(
-        future: iconDataToImageBytes(widget.customIcon!, size: customIconSize),
+        future: iconDataToImageBytes(
+          widget.customIcon!,
+          size: customIconSize,
+          fit: widget.config.customIconFit,
+        ),
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
             final defaultHeight = widget.config.minHeight ?? 44.0;
@@ -980,6 +997,7 @@ class _CNButtonState extends State<CNButton>
     _lastImageAssetPath = widget.imageAsset?.assetPath;
     _lastImageAssetData = widget.imageAsset?.imageData;
     _lastCustomIcon = widget.customIcon;
+    _lastCustomIconLook = _customIconLook;
     _lastBadgeCount = widget.badgeCount;
     _lastInteraction = widget.config.interaction;
     _lastSemanticLabel = widget.semanticLabel;
@@ -1244,7 +1262,9 @@ class _CNButtonState extends State<CNButton>
           _lastImageAssetPath != widget.imageAsset?.assetPath;
       final imageAssetDataChanged =
           _lastImageAssetData != widget.imageAsset?.imageData;
-      final customIconChanged = _lastCustomIcon != widget.customIcon;
+      final customIconChanged =
+          _lastCustomIcon != widget.customIcon ||
+          _lastCustomIconLook != _customIconLook;
 
       // Check if we switched from one icon type to another
       final hadImageAsset = _lastImageAssetPath != null;
@@ -1335,6 +1355,7 @@ class _CNButtonState extends State<CNButton>
           final customIconBytes = await iconDataToImageBytes(
             widget.customIcon!,
             size: customIconSize,
+            fit: widget.config.customIconFit,
           );
           if (customIconBytes != null) {
             updates['buttonCustomIconBytes'] = customIconBytes;
@@ -1357,6 +1378,7 @@ class _CNButtonState extends State<CNButton>
               updates['buttonIconGradientEnabled'] = widget.icon!.gradient;
             }
             _lastCustomIcon = widget.customIcon;
+            _lastCustomIconLook = _customIconLook;
             _lastImageAssetPath = null; // Clear imageAsset tracking
             _lastImageAssetData = null;
           }

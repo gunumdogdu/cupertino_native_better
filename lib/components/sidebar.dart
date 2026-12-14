@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
 import '../channel/params.dart';
+import '../style/icon_fit.dart';
 import '../style/sf_symbol.dart';
 import '../utils/icon_renderer.dart';
 import '../utils/theme_helper.dart';
@@ -25,6 +26,7 @@ class CNSidebarItem {
     this.activeSfSymbol,
     this.customIcon,
     this.activeCustomIcon,
+    this.customIconFit = CNIconFit.ink,
     this.imageAsset,
     this.activeImageAsset,
     this.badge,
@@ -45,6 +47,12 @@ class CNSidebarItem {
 
   /// [customIcon] while the row is selected. Defaults to [customIcon].
   final IconData? activeCustomIcon;
+
+  /// How [customIcon] and [activeCustomIcon] fill their square: their
+  /// visible ink ([CNIconFit.ink], the default) or their em box, as
+  /// Flutter's `Icon` draws them ([CNIconFit.emBox]), so narrow glyphs keep
+  /// the proportions their font gives them.
+  final CNIconFit customIconFit;
 
   /// An image asset (PNG, JPG or SVG, or raw bytes) before the title. A
   /// single-coloured image is tinted like a symbol. Takes precedence over
@@ -72,6 +80,7 @@ class CNSidebarItem {
       other.activeSfSymbol?.weight == activeSfSymbol?.weight &&
       other.customIcon == customIcon &&
       other.activeCustomIcon == activeCustomIcon &&
+      other.customIconFit == customIconFit &&
       other.imageAsset?.assetPath == imageAsset?.assetPath &&
       other.imageAsset?.imageData == imageAsset?.imageData &&
       other.activeImageAsset?.assetPath == activeImageAsset?.assetPath &&
@@ -87,6 +96,7 @@ class CNSidebarItem {
     activeSfSymbol?.weight,
     customIcon,
     activeCustomIcon,
+    customIconFit,
     imageAsset?.assetPath,
     activeImageAsset?.assetPath,
     badge,
@@ -288,16 +298,19 @@ class _CNSidebarState extends State<CNSidebar> {
       };
     }
 
-    Future<Uint8List?> icon(IconData? data) =>
-        data == null ? Future<Uint8List?>.value() : iconDataToImageBytes(data);
+    Future<Uint8List?> icon(IconData? data, CNIconFit fit) => data == null
+        ? Future<Uint8List?>.value()
+        : iconDataToImageBytes(data, fit: fit);
 
     Future<Map<String, Object?>> item(CNSidebarItem e) async {
       // Priority, as in CNTabBar: imageAsset > customIcon > sfSymbol.
       final plainImage = await image(e.imageAsset);
       final activeImage = await image(e.activeImageAsset);
-      final plainIcon = e.imageAsset == null ? await icon(e.customIcon) : null;
+      final plainIcon = e.imageAsset == null
+          ? await icon(e.customIcon, e.customIconFit)
+          : null;
       final activeIcon = e.activeImageAsset == null
-          ? await icon(e.activeCustomIcon)
+          ? await icon(e.activeCustomIcon, e.customIconFit)
           : null;
       return <String, Object?>{
         'title': e.title,
@@ -388,6 +401,7 @@ class _CNSidebarState extends State<CNSidebar> {
             activeIcon: e.activeSfSymbol,
             customIcon: e.customIcon,
             activeCustomIcon: e.activeCustomIcon,
+            customIconFit: e.customIconFit,
             imageAsset: e.imageAsset,
             activeImageAsset: e.activeImageAsset,
             badge: e.badge,

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../components/popup_menu_button.dart';
+import '../style/icon_fit.dart';
 import '../style/sf_symbol.dart';
 import 'icon_renderer.dart';
 
@@ -14,6 +15,7 @@ typedef PopupMenuEntryVisual = ({
   String? subtitle,
   CNSymbol? icon,
   IconData? customIcon,
+  CNIconFit customIconFit,
   CNImageAsset? imageAsset,
   Color? iconColor,
   bool enabled,
@@ -27,6 +29,7 @@ PopupMenuEntryVisual? popupMenuEntryVisual(CNPopupMenuEntry entry) {
       subtitle: entry.subtitle,
       icon: entry.icon,
       customIcon: entry.customIcon,
+      customIconFit: entry.customIconFit,
       imageAsset: entry.imageAsset,
       iconColor: entry.iconColor,
       enabled: entry.enabled,
@@ -38,6 +41,7 @@ PopupMenuEntryVisual? popupMenuEntryVisual(CNPopupMenuEntry entry) {
       subtitle: entry.subtitle,
       icon: entry.icon,
       customIcon: entry.customIcon,
+      customIconFit: entry.customIconFit,
       imageAsset: entry.imageAsset,
       iconColor: entry.iconColor,
       enabled: entry.enabled,
@@ -49,7 +53,12 @@ PopupMenuEntryVisual? popupMenuEntryVisual(CNPopupMenuEntry entry) {
 /// What a rendered custom icon depends on. Rendered icons are kept by this
 /// key, not by entry: items built in `build()` are new objects on every
 /// build, and an unchanged icon must still be found in the next build's.
-typedef PopupMenuIconKey = ({IconData icon, double size, Color color});
+typedef PopupMenuIconKey = ({
+  IconData icon,
+  double size,
+  Color color,
+  CNIconFit fit,
+});
 
 /// The key of [entry]'s custom icon, or null when it has none to render (an
 /// image asset takes precedence over a custom icon).
@@ -63,6 +72,7 @@ PopupMenuIconKey? popupMenuIconKey(CNPopupMenuEntry entry) {
     icon: icon,
     size: visual.icon?.size ?? 20.0,
     color: visual.iconColor ?? CupertinoColors.label,
+    fit: visual.customIconFit,
   );
 }
 

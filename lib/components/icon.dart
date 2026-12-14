@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../channel/params.dart';
+import '../style/icon_fit.dart';
 import '../style/sf_symbol.dart';
 import '../style/symbol_effect.dart';
 import '../utils/icon_renderer.dart';
@@ -28,6 +29,7 @@ class CNIcon extends StatefulWidget {
     this.symbol,
     this.imageAsset,
     this.customIcon,
+    this.customIconFit = CNIconFit.ink,
     this.size,
     this.color,
     this.mode,
@@ -53,6 +55,12 @@ class CNIcon extends StatefulWidget {
   /// Optional custom icon from CupertinoIcons, Icons, or any IconData.
   /// If provided, this takes precedence over [symbol] but not [imageAsset].
   final IconData? customIcon;
+
+  /// How [customIcon] fills its square: its visible ink ([CNIconFit.ink],
+  /// the default) or its em box, as Flutter's `Icon` draws it
+  /// ([CNIconFit.emBox]), so narrow glyphs keep the proportions their font
+  /// gives them.
+  final CNIconFit customIconFit;
 
   /// Overrides the symbol's size.
   final double? size;
@@ -211,7 +219,11 @@ class _CNIconState extends State<CNIcon> {
     if (widget.customIcon != null) {
       final iconSize = widget.size ?? widget.symbol?.size ?? 24.0;
       return FutureBuilder<Uint8List?>(
-        future: iconDataToImageBytes(widget.customIcon!, size: iconSize),
+        future: iconDataToImageBytes(
+          widget.customIcon!,
+          size: iconSize,
+          fit: widget.customIconFit,
+        ),
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
             return SizedBox(width: iconSize, height: widget.height ?? iconSize);
@@ -299,14 +311,25 @@ class _CNIconState extends State<CNIcon> {
         'replaceTransition': widget.replaceTransition!.name,
     };
 
+    // The native view takes its image only when it is created, so a new
+    // image (another custom icon, size or fit, or another asset) creates it
+    // again. The renderer returns the same bytes for an unchanged custom
+    // icon, so a rebuild keeps the view.
+    final imageKey = ValueKey<Object?>((
+      assetPath,
+      imageAsset?.imageData?.length,
+      customIconBytes,
+    ));
     final platformView = defaultTargetPlatform == TargetPlatform.iOS
         ? UiKitView(
+            key: imageKey,
             viewType: viewType,
             creationParamsCodec: const StandardMessageCodec(),
             creationParams: creationParams,
             onPlatformViewCreated: _onPlatformViewCreated,
           )
         : AppKitView(
+            key: imageKey,
             viewType: viewType,
             creationParamsCodec: const StandardMessageCodec(),
             creationParams: creationParams,

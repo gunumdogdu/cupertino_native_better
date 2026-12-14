@@ -11,6 +11,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../channel/params.dart';
+import '../style/icon_fit.dart';
 import '../style/sf_symbol.dart';
 import '../style/tab_bar_search_item.dart';
 import '../utils/cupertino_ui_bridge.dart';
@@ -40,6 +41,7 @@ class CNTabBarItem {
     this.badge,
     this.customIcon,
     this.activeCustomIcon,
+    this.customIconFit = CNIconFit.ink,
     this.imageAsset,
     this.activeImageAsset,
     this.menuItems,
@@ -122,6 +124,12 @@ class CNTabBarItem {
   /// Optional custom icon for selected state.
   /// If not provided, [customIcon] is used for both states.
   final IconData? activeCustomIcon;
+
+  /// How [customIcon] and [activeCustomIcon] fill their square: their
+  /// visible ink ([CNIconFit.ink], the default) or their em box, as
+  /// Flutter's `Icon` draws them ([CNIconFit.emBox]), so narrow glyphs keep
+  /// the proportions their font gives them.
+  final CNIconFit customIconFit;
 
   /// Optional image asset for unselected state.
   /// If provided, this takes precedence over [icon] and [customIcon].
@@ -408,6 +416,7 @@ class CNTabBar extends StatefulWidget {
           iconDataToImageBytes(
             item.customIcon!,
             size: _customIconSize(item, iconSize),
+            fit: item.customIconFit,
           ),
         );
       }
@@ -416,6 +425,7 @@ class CNTabBar extends StatefulWidget {
           iconDataToImageBytes(
             item.activeCustomIcon!,
             size: _activeCustomIconSize(item, iconSize),
+            fit: item.customIconFit,
           ),
         );
       }
@@ -630,7 +640,8 @@ class _CNTabBarState extends State<CNTabBar> {
             '${e.imageAsset?.assetPath}|${e.imageAsset?.imageData?.length}|'
             '${e.activeImageAsset?.assetPath}|'
             '${e.activeImageAsset?.imageData?.length}|'
-            '${e.customIcon?.codePoint}|${e.activeCustomIcon?.codePoint}',
+            '${e.customIcon?.codePoint}|${e.activeCustomIcon?.codePoint}|'
+            '${e.customIconFit.name}',
       )
       .join('||');
 
@@ -849,6 +860,7 @@ class _CNTabBarState extends State<CNTabBar> {
         final bytes = await iconDataToImageBytes(
           item.customIcon!,
           size: _customIconSize(item, widget.iconSize),
+          fit: item.customIconFit,
         );
         customIconBytes.add(bytes);
       } else {
@@ -863,6 +875,7 @@ class _CNTabBarState extends State<CNTabBar> {
         final bytes = await iconDataToImageBytes(
           item.activeCustomIcon!,
           size: _activeCustomIconSize(item, widget.iconSize),
+          fit: item.customIconFit,
         );
         activeCustomIconBytes.add(bytes);
       } else if (item.customIcon != null) {

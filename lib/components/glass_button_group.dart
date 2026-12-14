@@ -565,6 +565,8 @@ class _CNGlassButtonGroupState extends State<CNGlassButtonGroup>
             glassEffectUnionId: button.config.glassEffectUnionId,
             glassEffectId: button.config.glassEffectId,
             glassEffectInteractive: button.config.glassEffectInteractive,
+            customIconSize: button.config.customIconSize,
+            customIconFit: button.config.customIconFit,
             interaction: button.config.interaction,
           ),
         );
@@ -588,6 +590,8 @@ class _CNGlassButtonGroupState extends State<CNGlassButtonGroup>
             glassEffectUnionId: button.config.glassEffectUnionId,
             glassEffectId: button.config.glassEffectId,
             glassEffectInteractive: button.config.glassEffectInteractive,
+            customIconSize: button.config.customIconSize,
+            customIconFit: button.config.customIconFit,
             interaction: button.config.interaction,
           ),
         );
@@ -611,6 +615,7 @@ class _CNGlassButtonGroupState extends State<CNGlassButtonGroup>
         return CNPopupMenuButton.icon(
           buttonIcon: data.icon,
           buttonCustomIcon: data.customIcon,
+          buttonCustomIconFit: data.config.customIconFit,
           items: items,
           onSelected: data.onMenuSelected!,
           tint: data.tint,
@@ -639,6 +644,8 @@ class _CNGlassButtonGroupState extends State<CNGlassButtonGroup>
             glassEffectUnionId: data.config.glassEffectUnionId,
             glassEffectId: data.config.glassEffectId,
             glassEffectInteractive: data.config.glassEffectInteractive,
+            customIconSize: data.config.customIconSize,
+            customIconFit: data.config.customIconFit,
             interaction: data.config.interaction,
           ),
         );
@@ -664,6 +671,8 @@ class _CNGlassButtonGroupState extends State<CNGlassButtonGroup>
             glassEffectUnionId: data.config.glassEffectUnionId,
             glassEffectId: data.config.glassEffectId,
             glassEffectInteractive: data.config.glassEffectInteractive,
+            customIconSize: data.config.customIconSize,
+            customIconFit: data.config.customIconFit,
             interaction: data.config.interaction,
           ),
         );
@@ -684,11 +693,16 @@ class _CNGlassButtonGroupState extends State<CNGlassButtonGroup>
         ? resolveColorToArgb(button.tint, context)
         : null;
 
+    // A custom icon is drawn at `customIconSize` (#251), as CNButton draws it.
+    final customIconSize = button.customIcon == null
+        ? null
+        : button.config.customIconSize ?? button.icon?.size ?? 20.0;
     Uint8List? iconBytes;
     if (button.customIcon != null) {
       iconBytes = await iconDataToImageBytes(
         button.customIcon!,
-        size: button.icon?.size ?? 20.0,
+        size: customIconSize!,
+        fit: button.config.customIconFit,
       );
     }
 
@@ -713,6 +727,10 @@ class _CNGlassButtonGroupState extends State<CNGlassButtonGroup>
       if (button.icon != null) 'iconSize': button.icon!.size,
       if (button.icon?.weight != null) 'iconWeight': button.icon!.weight!.name,
       if (button.imageAsset != null) 'iconSize': iconSize,
+      if (button.icon == null &&
+          button.imageAsset == null &&
+          customIconSize != null)
+        'iconSize': customIconSize,
       if (iconColorArgb != null) 'iconColor': iconColorArgb,
       if (iconBytes != null) 'iconBytes': iconBytes,
       if (imageBytes != null) 'imageBytes': imageBytes,
@@ -773,11 +791,16 @@ class _CNGlassButtonGroupState extends State<CNGlassButtonGroup>
         ? resolveColorToArgb(button.tint, context)
         : null;
 
+    // A custom icon is drawn at `customIconSize` (#251), as CNButton draws it.
+    final customIconSize = button.customIcon == null
+        ? null
+        : button.config.customIconSize ?? button.icon?.size ?? 20.0;
     Uint8List? iconBytes;
     if (button.customIcon != null) {
       iconBytes = await iconDataToImageBytes(
         button.customIcon!,
-        size: button.icon?.size ?? 20.0,
+        size: customIconSize!,
+        fit: button.config.customIconFit,
       );
     }
 
@@ -802,6 +825,10 @@ class _CNGlassButtonGroupState extends State<CNGlassButtonGroup>
       if (button.icon != null) 'iconSize': button.icon!.size,
       if (button.icon?.weight != null) 'iconWeight': button.icon!.weight!.name,
       if (button.imageAsset != null) 'iconSize': iconSize,
+      if (button.icon == null &&
+          button.imageAsset == null &&
+          customIconSize != null)
+        'iconSize': customIconSize,
       if (iconColorArgb != null) 'iconColor': iconColorArgb,
       if (iconBytes != null) 'iconBytes': iconBytes,
       if (imageBytes != null) 'imageBytes': imageBytes,
@@ -855,6 +882,7 @@ class _ButtonSnapshot {
   final double? imageAssetSize;
   final int? imageAssetColor;
   final int? customIconHash;
+  final String? customIconLook;
   final String style;
   final bool enabled;
   final bool interaction;
@@ -872,6 +900,7 @@ class _ButtonSnapshot {
     this.imageAssetSize,
     this.imageAssetColor,
     this.customIconHash,
+    this.customIconLook,
     required this.style,
     required this.enabled,
     required this.interaction,
@@ -891,6 +920,9 @@ class _ButtonSnapshot {
       imageAssetSize: button.imageAsset?.size,
       imageAssetColor: button.imageAsset?.color?.toARGB32(),
       customIconHash: button.customIcon?.hashCode,
+      customIconLook: button.customIcon == null
+          ? null
+          : '${button.config.customIconSize}|${button.config.customIconFit.name}',
       style: button.config.style.name,
       enabled: button.enabled,
       interaction: button.config.interaction,
@@ -911,6 +943,9 @@ class _ButtonSnapshot {
       imageAssetSize: button.imageAsset?.size,
       imageAssetColor: button.imageAsset?.color?.toARGB32(),
       customIconHash: button.customIcon?.hashCode,
+      customIconLook: button.customIcon == null
+          ? null
+          : '${button.config.customIconSize}|${button.config.customIconFit.name}',
       style: button.config.style.name,
       enabled: button.enabled,
       interaction: button.config.interaction,
@@ -930,6 +965,7 @@ class _ButtonSnapshot {
         imageAssetSize == other.imageAssetSize &&
         imageAssetColor == other.imageAssetColor &&
         customIconHash == other.customIconHash &&
+        customIconLook == other.customIconLook &&
         style == other.style &&
         enabled == other.enabled &&
         interaction == other.interaction &&

@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
 import '../channel/params.dart';
+import '../style/icon_fit.dart';
 import '../style/sf_symbol.dart';
 import '../utils/cupertino_ui_bridge.dart';
 import '../utils/icon_renderer.dart';
@@ -233,8 +234,9 @@ class _CNTabRailState extends State<CNTabRail>
   }
 
   Future<Map<String, Object?>> _encodeItems() async {
-    Future<Uint8List?> render(IconData? data) =>
-        data == null ? Future<Uint8List?>.value() : iconDataToImageBytes(data);
+    Future<Uint8List?> render(IconData? data, CNIconFit fit) => data == null
+        ? Future<Uint8List?>.value()
+        : iconDataToImageBytes(data, fit: fit);
     Future<String> path(CNImageAsset? asset) => asset == null
         ? Future<String>.value('')
         : resolveAssetPathForPixelRatio(asset.assetPath);
@@ -249,7 +251,8 @@ class _CNTabRailState extends State<CNTabRail>
     // activeCustomIcon is given.
     final icons = await Future.wait(
       widget.items.map(
-        (e) => render(e.imageAsset == null ? e.customIcon : null),
+        (e) =>
+            render(e.imageAsset == null ? e.customIcon : null, e.customIconFit),
       ),
     );
     final activeIcons = await Future.wait(
@@ -259,6 +262,7 @@ class _CNTabRailState extends State<CNTabRail>
               ? null
               : e.activeCustomIcon ??
                     (e.imageAsset == null ? e.customIcon : null),
+          e.customIconFit,
         ),
       ),
     );
@@ -404,6 +408,7 @@ class _CNTabRailState extends State<CNTabRail>
                 activeSfSymbol: item.activeIcon,
                 customIcon: item.customIcon,
                 activeCustomIcon: item.activeCustomIcon,
+                customIconFit: item.customIconFit,
                 imageAsset: item.imageAsset,
                 activeImageAsset: item.activeImageAsset,
                 badge: item.badge,

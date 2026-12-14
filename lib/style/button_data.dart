@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 
 import 'button_style.dart';
 import 'sf_symbol.dart';
+import 'icon_fit.dart';
 import 'image_placement.dart';
 
 /// Item for a popup menu button in [CNGlassButtonGroup].
@@ -204,6 +205,7 @@ class CNButtonDataConfig {
     this.glassEffectId,
     this.glassEffectInteractive = true,
     this.customIconSize,
+    this.customIconFit = CNIconFit.ink,
     this.interaction = true,
   });
 
@@ -243,6 +245,12 @@ class CNButtonDataConfig {
   /// This only affects custom icons from IconData (CupertinoIcons, Icons, etc.).
   final double? customIconSize;
 
+  /// How a `customIcon` fills its [customIconSize] square: its visible ink
+  /// ([CNIconFit.ink], the default) or its em box, as Flutter's `Icon` draws
+  /// it ([CNIconFit.emBox]), so narrow glyphs keep the proportions their font
+  /// gives them.
+  final CNIconFit customIconFit;
+
   /// Whether the button responds to user interaction.
   ///
   /// When false, the button will not be tappable or respond to touches,
@@ -266,6 +274,7 @@ class CNButtonDataConfig {
     String? glassEffectId,
     bool? glassEffectInteractive,
     double? customIconSize,
+    CNIconFit? customIconFit,
     bool? interaction,
   }) {
     return CNButtonDataConfig(
@@ -281,6 +290,7 @@ class CNButtonDataConfig {
       glassEffectInteractive:
           glassEffectInteractive ?? this.glassEffectInteractive,
       customIconSize: customIconSize ?? this.customIconSize,
+      customIconFit: customIconFit ?? this.customIconFit,
       interaction: interaction ?? this.interaction,
     );
   }

@@ -84,6 +84,7 @@ _menuVisuals(List<CNPopupMenuEntry> items) async {
         key.icon,
         size: key.size,
         color: key.color,
+        fit: key.fit,
       );
     }
     final asset = popupMenuEntryVisual(e)?.imageAsset;

@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
+import '../style/icon_fit.dart';
+
 /// Detects image format from asset path or image data.
 ///
 /// Returns the format string ('png', 'svg', 'jpg', 'jpeg', etc.) based on:
@@ -166,25 +168,29 @@ void clearIconImageCache() => _iconBytesCache.clear();
 /// Renders an [IconData] to PNG bytes for use in native platform views.
 ///
 /// The [size] parameter is the logical font size of the glyph. The output
-/// is always a square `size × size` logical-pixel bitmap with the glyph's
-/// visible bounds centered inside it. This keeps the embedded icon's
-/// effective dimensions consistent regardless of how much line-box
-/// leading the source font reports — so native containers like UITabBar
-/// lay out a predictable distance between icon and label.
+/// is always a square `size × size` logical-pixel bitmap. This keeps the
+/// embedded icon's effective dimensions consistent regardless of how much
+/// line-box leading the source font reports — so native containers like
+/// UITabBar lay out a predictable distance between icon and label.
 ///
-/// Results are memoised per (glyph, font, size, colour, device pixel ratio);
-/// see [clearIconImageCache].
+/// [fit] says what fills the square: the glyph's visible ink, centered
+/// ([CNIconFit.ink], the default), or its em box, as Flutter's `Icon` draws
+/// it ([CNIconFit.emBox]).
+///
+/// Results are memoised per (glyph, font, size, colour, fit, device pixel
+/// ratio); see [clearIconImageCache].
 Future<Uint8List?> iconDataToImageBytes(
   IconData iconData, {
   double size = 25.0,
   Color color = CupertinoColors.black,
+  CNIconFit fit = CNIconFit.ink,
 }) {
   final double pixelRatio =
       ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
   final String key =
       '${iconData.codePoint}|${iconData.fontFamily}|${iconData.fontPackage}'
       '|${size.toStringAsFixed(3)}|${pixelRatio.toStringAsFixed(3)}'
-      '|${color.toARGB32()}';
+      '|${color.toARGB32()}|${fit.name}';
 
   final Future<Uint8List?>? cached = _iconBytesCache[key];
   if (cached != null) return cached;
@@ -197,6 +203,7 @@ Future<Uint8List?> iconDataToImageBytes(
     iconData,
     size: size,
     color: color,
+    fit: fit,
     pixelRatio: pixelRatio,
   );
   _iconBytesCache[key] = pending;
@@ -219,13 +226,15 @@ Future<Uint8List?> iconDataToImageBytes(
 ///      reports line-box metrics, not glyph metrics — we can't ask the
 ///      engine ahead of time how far the glyph overflows).
 ///   2. Scan the alpha channel to find the actual non-transparent bounds.
-///   3. Re-blit the cropped glyph into a `size × size` canvas, centered
-///      and scaled down if its visible bounds happen to exceed `size`
-///      (FontAwesome-style overflowing glyphs).
+///   3. Re-blit into a `size × size` canvas: for [CNIconFit.ink] the
+///      cropped glyph, centered and scaled to fill it; for
+///      [CNIconFit.emBox] the glyph's em box, 1:1, scaled down only if the
+///      ink reaches past it (FontAwesome-style overflowing glyphs).
 Future<Uint8List?> _renderIconToImageBytes(
   IconData iconData, {
   required double size,
   required Color color,
+  required CNIconFit fit,
   required double pixelRatio,
 }) async {
   try {
@@ -241,6 +250,7 @@ Future<Uint8List?> _renderIconToImageBytes(
     const double supersample = 2.0;
     final double canvasScale = pixelRatio * supersample;
 
+    final bool emBox = fit == CNIconFit.emBox;
     final TextPainter painter = TextPainter(
       text: TextSpan(
         text: String.fromCharCode(iconData.codePoint),
@@ -250,6 +260,11 @@ Future<Uint8List?> _renderIconToImageBytes(
           fontSize: size,
           fontFamily: iconData.fontFamily,
           package: iconData.fontPackage,
+          // As Flutter's `Icon` lays out its glyph: a line exactly `size`
+          // tall with the font's body centered in it, so the em box is the
+          // painter's box.
+          height: emBox ? 1.0 : null,
+          leadingDistribution: emBox ? TextLeadingDistribution.even : null,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -302,22 +317,54 @@ Future<Uint8List?> _renderIconToImageBytes(
 
     final double glyphPixelWidth = (maxX - minX + 1).toDouble();
     final double glyphPixelHeight = (maxY - minY + 1).toDouble();
-
-    // Re-blit into a square `size × size` (logical pixels) canvas, with
-    // the visible glyph scaled to FILL the canvas (preserving aspect
-    // ratio). Standard icon fonts like CupertinoIcons / Material Icons
-    // render their glyphs inside the em-box with their own built-in
-    // padding — if we just placed the glyph 1:1, the visible ink would
-    // be smaller than the SF Symbol at the same pointSize and the rows
-    // would look mismatched. Scaling to fill the requested `size`
-    // matches SF Symbol's "pointSize is ink size" convention.
     final int outputPixelSize = (size * pixelRatio).ceil();
-    final double maxGlyphDim = glyphPixelWidth > glyphPixelHeight
-        ? glyphPixelWidth
-        : glyphPixelHeight;
-    final double fitScale = outputPixelSize / maxGlyphDim;
-    final double drawnWidth = glyphPixelWidth * fitScale;
-    final double drawnHeight = glyphPixelHeight * fitScale;
+
+    // The part of the padded canvas that fills the output square.
+    final Rect source;
+    if (emBox) {
+      // The em box: a `size × size` square centered on the painter's box,
+      // as `Icon` centers its glyph in its `size × size` SizedBox. It grows
+      // around its center, and so scales the glyph down, only as far as
+      // needed to take in ink that reaches past it.
+      final double centerX = (padding + painter.width / 2) * canvasScale;
+      final double centerY = (padding + painter.height / 2) * canvasScale;
+      double half = size * canvasScale / 2;
+      for (final double reach in <double>[
+        centerX - minX,
+        maxX + 1 - centerX,
+        centerY - minY,
+        maxY + 1 - centerY,
+      ]) {
+        if (reach > half) half = reach;
+      }
+      source = Rect.fromLTRB(
+        centerX - half,
+        centerY - half,
+        centerX + half,
+        centerY + half,
+      );
+    } else {
+      source = Rect.fromLTWH(
+        minX.toDouble(),
+        minY.toDouble(),
+        glyphPixelWidth,
+        glyphPixelHeight,
+      );
+    }
+
+    // Re-blit [source] into a square `size × size` (logical pixels)
+    // canvas, centered and scaled to FILL it (preserving aspect ratio).
+    // For CNIconFit.ink the source is the visible glyph: icon fonts like
+    // CupertinoIcons / Material Icons draw their glyphs inside the em box
+    // with built-in padding, and filling the square with the ink makes
+    // every glyph as large as the square allows. For CNIconFit.emBox the
+    // source is the em box, so the glyph keeps that padding, 1:1.
+    final double maxSourceDim = source.width > source.height
+        ? source.width
+        : source.height;
+    final double fitScale = outputPixelSize / maxSourceDim;
+    final double drawnWidth = source.width * fitScale;
+    final double drawnHeight = source.height * fitScale;
     final double dstX = (outputPixelSize - drawnWidth) / 2.0;
     final double dstY = (outputPixelSize - drawnHeight) / 2.0;
 
@@ -325,12 +372,7 @@ Future<Uint8List?> _renderIconToImageBytes(
     final Canvas squareCanvas = Canvas(squareRecorder);
     squareCanvas.drawImageRect(
       paddedImage,
-      Rect.fromLTWH(
-        minX.toDouble(),
-        minY.toDouble(),
-        glyphPixelWidth,
-        glyphPixelHeight,
-      ),
+      source,
       Rect.fromLTWH(dstX, dstY, drawnWidth, drawnHeight),
       Paint()..filterQuality = FilterQuality.high,
     );
