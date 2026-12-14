@@ -247,6 +247,10 @@
 //     --dart-define=OBSERVER=true
 //     (#247: inline CNDatePicker in a showCupertinoModalPopup, closed by a
 //     tap on the dimmed area; prints `CNB247_CLOSED <n>` per closed popup)
+//   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=pr249 \
+//     --dart-define=KIND=0
+//     (PR #249, CNTabBarItem.accessibilityIdentifier; KIND 0 plain, 1 split,
+//     2 with a search tab)
 //
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=gauge
 //     (2.3.0: CNGauge; AUTO=true moves the value every 2.5 s through the
@@ -318,6 +322,7 @@ import 'demos/issue233_popover_separator_style_test.dart';
 import 'demos/issue243_popover_on_row_selected_test.dart';
 import 'demos/issue244_duo_tab_bar_reduce_transparency_test.dart';
 import 'demos/issue247_date_picker_popup_dismiss_test.dart';
+import 'demos/pr249_tab_bar_identifiers_test.dart';
 import 'demos/issue226_foldable_cold_start_test.dart';
 import 'demos/issue227_tab_rail_press_labels_test.dart';
 import 'demos/issue229_glass_glow_seam_test.dart';
@@ -510,6 +515,11 @@ class _ProbeApp extends StatelessWidget {
     }
     if (_probe == 'issue247') {
       return const Issue247DatePickerPopupDismissTestPage();
+    }
+    if (_probe == 'pr249') {
+      return const Pr249TabBarIdentifiersTestPage(
+        initialKind: int.fromEnvironment('KIND'),
+      );
     }
     if (_probe == 'issue226') {
       return const Issue226FoldableColdStartTestPage();
