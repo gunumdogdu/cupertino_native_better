@@ -1,11 +1,18 @@
-## Unreleased
+## 2.23.0
 
-> A `CNTabBar` item can carry an `accessibilityIdentifier`, so UI tests (XCUITest, Appium) can find each tab and action item without depending on its label or the app's language.
+> A `CNTabBar` item can carry an `accessibilityIdentifier`, so UI tests (XCUITest, Appium) can find each tab and action item without depending on its label or the app's language (#249). The bar with a `searchItem` names its tab buttons after their `semanticLabel`, as the other bars do.
 
-### Added — accessibility identifiers on tab bar items
+### Added — accessibility identifiers on tab bar items (#249)
 - **The need.** A tab could be named for VoiceOver (`semanticLabel`, #132), but had no identifier. UI tests had to find tabs by their label, which changes with the app's language, or by position. An icon-only tab, or an action item such as a split bar's Search capsule, had nothing stable to find it by.
-- **The option.** `CNTabBarItem(accessibilityIdentifier: 'tab_inbox')`. On iOS it is the `UITabBarItem`'s `accessibilityIdentifier`, and the bar gives it to the tab's button after each layout, as it does for names (#140). For an item with `onPressed` the clear button over the item, which takes its taps, carries it too, so a test that finds the item taps the action. It works on the plain bar, the split bar and the bar with a `searchItem`. In the Flutter fallback it is the item's `Semantics.identifier`. VoiceOver doesn't read it. `NSSegmentedControl` has no identifier per segment, so the macOS bar doesn't use it.
-- **Checked.** Dart tests cover the identifiers sent at creation and with `setItems`, no new call when they don't change, nothing sent for a bar without them, and the fallback's `Semantics.identifier`. The example app builds for the iOS simulator with the Swift changes.
+- **The option.** `CNTabBarItem(accessibilityIdentifier: 'tab_inbox')`. On iOS it is the `UITabBarItem`'s `accessibilityIdentifier`, and the bar gives it to the tab's button after each layout, as it does for names (#140). iOS 26 and 27 have two buttons per tab in the same place, the bar's and the copy its selection draws; only one of them carries the identifier, so `app.buttons["tab_inbox"]` finds one element and XCUITest can tap it. For an item with `onPressed` the clear button over the item, which takes its taps, carries it instead, so a test that finds the item taps the action. It works on the plain bar, the split bar and the bar with a `searchItem`. In the Flutter fallback it is the item's `Semantics.identifier`. VoiceOver doesn't read it. `NSSegmentedControl` has no identifier per segment, so the macOS bar doesn't use it.
+- **Checked.** Dart tests cover the identifiers sent at creation and with `setItems`, no new call when they don't change, nothing sent for a bar without them, and the fallback's `Semantics.identifier`. With XCUITest on the iPhone 17 Pro (iOS 26.2) and iPhone Duo (iOS 27.1) simulators: each identifier matches one button on the plain, split and search bars, before and after taps, after switching bars and when the test launches the app. A tap by identifier selects the tab or runs the action, and with the identifiers taken off no button keeps one.
+
+### Fixed — the bar with a `searchItem` didn't name its tab buttons
+- **The bug.** Since #140 the bar names each tab button after its item's `semanticLabel` itself, as iOS 27.2 no longer does. The bar with a `searchItem` was left out on an iPhone: its search tab is a glass button of its own there, so the bar found one button fewer than its items and named none of them. Where iOS doesn't name them either, VoiceOver read an icon-only tab without its name.
+- **The fix.** The bar allows for the search tab, in the row of tabs (as on the iPhone Duo) or apart from it.
+- **Checked.** On iOS 26.2 and 27.1 the search bar's tab buttons now get their names and identifiers from the bar, as soon as the bar is created.
+
+Thanks to @abdallah-odeh for #249.
 
 ## 2.22.1
 
