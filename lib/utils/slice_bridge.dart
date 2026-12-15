@@ -48,10 +48,33 @@ import 'package:flutter/widgets.dart';
 /// every clip.
 ///
 /// It draws only on iOS, in a modal route that shows the page under it: one
-/// that isn't [ModalRoute.opaque], or an opaque one while it or the route
-/// over it slides in or out (#205). And only while at least two native views
-/// of this package are live in other routes: with one, there is no span to
-/// fall into.
+/// that isn't [ModalRoute.opaque], or an opaque one while it slides in or
+/// out (#205). And only while at least two native views of this package are
+/// live in other routes: with one, there is no span to fall into.
+///
+/// It doesn't draw while only a route over its own slides in or off: what
+/// its route paints goes above the native views of the routes under it,
+/// and those aren't painted under an opaque route. Drawn there, it only cut
+/// the base layer out from under this route's own content and what the
+/// route over it paints: in Flutter 3.47, both went missing around native
+/// views in rounded clips (#254).
+///
+/// **The route over this one (#254).** What a route pushed over this one
+/// paints before its own first native view goes with what this route
+/// paints after its last native view. In Flutter 3.47, when that native
+/// view is inside a rounded clip (a card with a photo), the engine draws
+/// all of it above the native views only inside that clip, and the rest in
+/// the base layer, under every native view: the pushed page's photo and
+/// title show this page's native views through them, or nothing where
+/// earlier overlays were cut out. So while a route over this one shows, one
+/// view of this route places an empty native view that covers the screen
+/// after the route's content (from its overlay, outside every clip).
+/// Everything painted after it touches it, so all of it is painted in
+/// overlays, above the native views of this route and those under it, in
+/// every Flutter version. What this route paints is measured as before:
+/// its own content isn't cut. (A view of a single point there left parts
+/// of the route over this one unpainted, in every Flutter version; one that
+/// covers the screen doesn't.)
 class CNSliceBridge extends StatefulWidget {
   /// Wraps the native view [child].
   const CNSliceBridge({super.key, required this.child});
@@ -92,10 +115,13 @@ class CNSliceBridge extends StatefulWidget {
 class _CNSliceBridgeState extends State<CNSliceBridge> {
   ModalRoute<dynamic>? _route;
 
-  /// The route's own animations: while either runs, an opaque route shows
-  /// the page under it too (a push, a pop, a back swipe, or a route being
-  /// pushed over this one), so the bridge is needed there as well.
+  /// The route's own animation: while it runs, an opaque route shows the
+  /// page under it too (a push, a pop, a back swipe), so the bridge is
+  /// needed there as well.
   Animation<double>? _animation;
+
+  /// The animation of the route over this one, if it drives it: while it
+  /// isn't dismissed, a route over this one shows (it slides in or off).
   Animation<double>? _secondaryAnimation;
 
   void _watchAnimations(ModalRoute<dynamic>? route) {
@@ -110,12 +136,40 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
     if (mounted) setState(() {});
   }
 
-  bool get _routeInTransition =>
-      (_animation?.isAnimating ?? false) ||
-      (_secondaryAnimation?.isAnimating ?? false);
+  /// Only the route's own animation. While a route over this one slides in
+  /// or off, the routes under this one aren't painted: bridging then only
+  /// cut the base layer out from under what the route over it paints
+  /// (#254).
+  bool get _routeInTransition => _animation?.isAnimating ?? false;
+
+  /// Whether a route over this one shows: one pushed over it (shown while it
+  /// slides in, and for good if it doesn't cover the screen), or one sliding
+  /// off it. A route being popped isn't current either, with nothing over
+  /// it.
+  bool get _covered {
+    final route = _route;
+    if (route == null) return false;
+    if (route.isActive && !route.isCurrent) return true;
+    final status = _secondaryAnimation?.status;
+    return status != null && status != AnimationStatus.dismissed;
+  }
+
+  /// Whether this view places the empty native view after its route's
+  /// content: one view per route does, the first one tracked.
+  bool get _ownsRouteSentinel {
+    final route = _route;
+    if (route == null || _portal == null) return false;
+    for (final entry in CNSliceBridge._live.entries) {
+      if (entry.value == route && entry.key._portal != null) {
+        return identical(entry.key, this);
+      }
+    }
+    return false;
+  }
 
   /// Set on the first build when the view is in a route with an overlay to
-  /// draw in. It draws only while the view bridges.
+  /// draw in. It draws only while the view bridges, or places the empty
+  /// native view after the route's content while a route over it shows.
   OverlayPortalController? _portal;
   bool _portalDecided = false;
 
@@ -124,8 +178,22 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
   UiKitViewController? _sentinel;
   bool _sentinelRequested = false;
 
+  /// The empty native view placed after the route's content while a route
+  /// over it shows, created the first time one does.
+  UiKitViewController? _routeSentinel;
+  bool _routeSentinelRequested = false;
+
   void _createSentinel() {
     _sentinelRequested = true;
+    _createSentinelView((controller) => _sentinel = controller);
+  }
+
+  void _createRouteSentinel() {
+    _routeSentinelRequested = true;
+    _createSentinelView((controller) => _routeSentinel = controller);
+  }
+
+  void _createSentinelView(void Function(UiKitViewController) keep) {
     final id = platformViewsRegistry.getNextPlatformViewId();
     PlatformViewsService.initUiKitView(
           id: id,
@@ -137,7 +205,7 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
             controller.dispose();
             return;
           }
-          setState(() => _sentinel = controller);
+          setState(() => keep(controller));
         })
         .catchError((Object _) {
           // No native side (a test, an older build): the hairline alone.
@@ -165,8 +233,9 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
       // native view again.
       _portalDecided = true;
       // In an opaque route too: it shows the page under it while it slides
-      // in or out, or while a route slides in over it (#205). The portal
-      // draws only while the view bridges.
+      // in or out (#205), and a route over it shows while it slides in or
+      // off (#254). The portal draws only while the view bridges, or while
+      // a route over this one shows.
       if (defaultTargetPlatform == TargetPlatform.iOS &&
           route != null &&
           Overlay.maybeOf(context) != null) {
@@ -179,6 +248,8 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
   void dispose() {
     _sentinel?.dispose();
     _sentinel = null;
+    _routeSentinel?.dispose();
+    _routeSentinel = null;
     _watchAnimations(null);
     CNSliceBridge._changes.removeListener(_onChanged);
     CNSliceBridge._live.remove(this);
@@ -220,10 +291,20 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
     );
     final portal = _portal;
     if (portal == null) return child;
+    // The portal exists on iOS only.
+    final covers = _covered && _ownsRouteSentinel;
+    if (covers && !_routeSentinelRequested) {
+      _routeSentinelRequested = true;
+      scheduleMicrotask(_createRouteSentinel);
+    }
     return OverlayPortal(
       controller: portal,
-      overlayChildBuilder: (_) =>
-          _OverlayBridge(bridges: bridges, screen: screen),
+      overlayChildBuilder: (_) => _OverlayBridge(
+        bridges: bridges,
+        covers: covers && !screen.isEmpty,
+        screen: screen,
+        sentinelId: covers ? _routeSentinel?.id : null,
+      ),
       child: child,
     );
   }
@@ -342,14 +423,31 @@ class _RenderSliceBridge extends RenderProxyBox {
 }
 
 class _OverlayBridge extends LeafRenderObjectWidget {
-  const _OverlayBridge({required this.bridges, required this.screen});
+  const _OverlayBridge({
+    required this.bridges,
+    required this.covers,
+    required this.screen,
+    required this.sentinelId,
+  });
 
   final bool bridges;
+
+  /// Whether a route over this one shows: the empty native view and the
+  /// hairline go after the route's content.
+  final bool covers;
   final Size screen;
 
+  /// The empty native view placed after the route's content while a route
+  /// over it shows.
+  final int? sentinelId;
+
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderOverlayBridge(bridges: bridges, screen: screen);
+  RenderObject createRenderObject(BuildContext context) => _RenderOverlayBridge(
+    bridges: bridges,
+    covers: covers,
+    screen: screen,
+    sentinelId: sentinelId,
+  );
 
   @override
   void updateRenderObject(
@@ -358,15 +456,24 @@ class _OverlayBridge extends LeafRenderObjectWidget {
   ) {
     renderObject
       ..bridges = bridges
-      ..screen = screen;
+      ..covers = covers
+      ..screen = screen
+      ..sentinelId = sentinelId;
   }
 }
 
-/// The draw in the route's overlay: no size, no hits, no semantics.
+/// The draws in the route's overlay, painted after the route's content: no
+/// size, no hits, no semantics.
 class _RenderOverlayBridge extends RenderBox {
-  _RenderOverlayBridge({required bool bridges, required Size screen})
-    : _bridges = bridges,
-      _screen = screen;
+  _RenderOverlayBridge({
+    required bool bridges,
+    required bool covers,
+    required Size screen,
+    required int? sentinelId,
+  }) : _bridges = bridges,
+       _covers = covers,
+       _screen = screen,
+       _sentinelId = sentinelId;
 
   bool _bridges;
   set bridges(bool value) {
@@ -375,12 +482,31 @@ class _RenderOverlayBridge extends RenderBox {
     markNeedsPaint();
   }
 
+  bool _covers;
+  set covers(bool value) {
+    if (value == _covers) return;
+    _covers = value;
+    markNeedsPaint();
+  }
+
   Size _screen;
   set screen(Size value) {
     if (value == _screen) return;
     _screen = value;
-    if (_bridges) markNeedsPaint();
+    if (_bridges || _covers) markNeedsPaint();
   }
+
+  int? _sentinelId;
+  set sentinelId(int? value) {
+    if (value == _sentinelId) return;
+    final had = _sentinelId != null;
+    _sentinelId = value;
+    if (had != (value != null)) markNeedsCompositingBitsUpdate();
+    markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => _sentinelId != null;
 
   @override
   bool get sizedByParent => true;
@@ -393,6 +519,23 @@ class _RenderOverlayBridge extends RenderBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    if (_bridges) _drawScreenBridge(this, context, offset, _screen);
+    final id = _sentinelId;
+    if (_covers && id != null) {
+      // Covering the screen, wherever the routes move: everything painted
+      // after it touches it, so all of it is painted in overlays, above
+      // every native view of this route and the routes under it. What this
+      // route painted before it is measured as without it.
+      final rect = _screenRectIn(this, _screen);
+      if (rect != null) {
+        context.addLayer(
+          PlatformViewLayer(rect: rect.shift(offset), viewId: id),
+        );
+      }
+    }
+    // The hairline too, for the frames before that view exists (the first
+    // ones of the first push): what the route over this one paints then
+    // touches every native view under it, so it is painted in one overlay
+    // over all of them, as when this route bridged there.
+    if (_bridges || _covers) _drawScreenBridge(this, context, offset, _screen);
   }
 }

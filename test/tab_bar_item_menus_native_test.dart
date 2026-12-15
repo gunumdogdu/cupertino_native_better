@@ -28,6 +28,12 @@ void main() {
     messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
       call,
     ) async {
+      // The empty native view placed after a route while a page is pushed
+      // over it (#254) isn't the component's.
+      if (call.method == 'create' &&
+          (call.arguments as Map)['viewType'] == 'CNSliceSentinel') {
+        return null;
+      }
       calls.add(call);
       return null;
     });

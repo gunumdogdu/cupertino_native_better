@@ -132,8 +132,11 @@ void main() {
   bool draws(RenderObject? ro) =>
       (drawsBridge as Matcher).matches(ro, <dynamic, dynamic>{});
 
-  int overlayDraws() => named(
+  /// The overlay draws, of the views [within] if given. While a route is
+  /// over the page under, one of its views draws there too (#254).
+  int overlayDraws({Finder? within}) => named(
     '_OverlayBridge',
+    within: within,
   ).evaluate().where((e) => draws(e.renderObject)).length;
 
   RenderObject pushedBridge(WidgetTester tester) =>
@@ -176,19 +179,24 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
       expect(CNSliceBridge.debugLiveCount, 3);
       expect(draws(pushedBridge(tester)), isTrue);
-      expect(overlayDraws(), 1, reason: 'only the pushed view, unclipped');
+      expect(
+        overlayDraws(within: find.byKey(pushedKey)),
+        1,
+        reason: 'the pushed view, unclipped',
+      );
+      expect(overlayDraws(), 2, reason: 'and one after the page under');
 
       // At rest the page under isn't painted: nothing is drawn.
       await settle(tester);
       expect(draws(pushedBridge(tester)), isFalse);
-      expect(overlayDraws(), 0);
+      expect(overlayDraws(within: find.byKey(pushedKey)), 0);
 
       // Mid-pop: the page under shows again.
       navigator.currentState!.pop();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 150));
       expect(draws(pushedBridge(tester)), isTrue);
-      expect(overlayDraws(), 1);
+      expect(overlayDraws(), 2);
 
       await settle(tester);
       expect(CNSliceBridge.debugLiveCount, 2);
@@ -198,18 +206,23 @@ void main() {
     skip: skip,
   );
 
-  testWidgets('over one live view there is no span: nothing drawn mid-push', (
-    tester,
-  ) async {
-    final navigator = await pumpPage(tester, count: 1);
-    push(navigator);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
-    expect(draws(pushedBridge(tester)), isFalse);
-    expect(overlayDraws(), 0);
-    await settle(tester);
-    await close(tester);
-  }, skip: skip);
+  testWidgets(
+    'over one live view there is no span: the pushed view draws nothing '
+    'mid-push',
+    (tester) async {
+      final navigator = await pumpPage(tester, count: 1);
+      push(navigator);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(draws(pushedBridge(tester)), isFalse);
+      expect(overlayDraws(within: find.byKey(pushedKey)), 0);
+      // Only the draw after the page under (#254).
+      expect(overlayDraws(), 1);
+      await settle(tester);
+      await close(tester);
+    },
+    skip: skip,
+  );
 
   testWidgets('the views on the page under do not draw while it is covered', (
     tester,
@@ -381,9 +394,17 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
 
         final views = platformViews(tester);
+        // The page under also places one after its content while the route
+        // slides over it (#254): only one is placed right before a view.
         final sentinels = created.entries
             .where((e) => e.value == 'CNSliceSentinel')
             .map((e) => e.key)
+            .where((id) {
+              final i = views.indexWhere((v) => v.id == id);
+              return i >= 0 &&
+                  i + 1 < views.length &&
+                  created[views[i + 1].id] == 'CupertinoNativeSwitch';
+            })
             .toList();
         expect(sentinels, hasLength(1), reason: 'only the pushed view bridges');
         final at = views.indexWhere((v) => v.id == sentinels.single);
@@ -422,7 +443,8 @@ void main() {
         );
         expect(
           created.values.where((t) => t == 'CNSliceSentinel'),
-          hasLength(1),
+          hasLength(2),
+          reason: 'the pushed view\'s, and the one after the page under',
         );
 
         // Gone with its view.
@@ -433,16 +455,26 @@ void main() {
       skip: skip,
     );
 
-    testWidgets('no native view is added over a single live view', (
-      tester,
-    ) async {
+    testWidgets('no native view is added before the view over a single live '
+        'view', (tester) async {
       final navigator = await pumpPage(tester, count: 1);
-      final created = recordCreates(tester, <int>[]);
+      final disposed = <int>[];
+      final created = recordCreates(tester, disposed);
       push(navigator);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(created.values, isNot(contains('CNSliceSentinel')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 50));
+      // Only the one the page under places after its content (#254): it
+      // stays when the pushed view goes.
+      final sentinels = [
+        for (final e in created.entries)
+          if (e.value == 'CNSliceSentinel') e.key,
+      ];
+      expect(sentinels, hasLength(1));
       await settle(tester);
+      navigator.currentState!.pop();
+      await settle(tester);
+      expect(disposed, isNot(contains(sentinels.single)));
       await close(tester);
     }, skip: skip);
   });

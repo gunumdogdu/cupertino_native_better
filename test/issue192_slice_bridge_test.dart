@@ -130,16 +130,19 @@ void main() {
   final drawsBridge = paints
     ..rect(color: bridgePaint, style: PaintingStyle.stroke);
 
-  /// Every view has an overlay bridge since #205; the ones drawing.
-  int overlayDraws(WidgetTester tester) => named('_OverlayBridge')
-      .evaluate()
-      .where(
-        (e) => (drawsBridge as Matcher).matches(
-          e.renderObject,
-          <dynamic, dynamic>{},
-        ),
-      )
-      .length;
+  /// Every view has an overlay bridge since #205; the ones drawing, of the
+  /// views [within] if given. While the dialog is up, one view of the page
+  /// under it draws there too (#254).
+  int overlayDraws(WidgetTester tester, {Finder? within}) =>
+      named('_OverlayBridge', within: within)
+          .evaluate()
+          .where(
+            (e) => (drawsBridge as Matcher).matches(
+              e.renderObject,
+              <dynamic, dynamic>{},
+            ),
+          )
+          .length;
 
   testWidgets(
     'a native view in a dialog draws the bridge over two live views below',
@@ -155,9 +158,11 @@ void main() {
       expect(inDialog, findsOneWidget);
       expect(tester.renderObject(inDialog), drawsBridge);
       // ...and from the route's overlay, outside every clip. The views on
-      // the page have one too since #205, idle while their route is still.
+      // the page have one too since #205; one of them draws after the page
+      // while the dialog is over it (#254).
       expect(named('_OverlayBridge'), findsNWidgets(3));
-      expect(overlayDraws(tester), 1);
+      expect(overlayDraws(tester, within: find.byKey(dialogKey)), 1);
+      expect(overlayDraws(tester), 2);
 
       // The views on the page draw nothing: their route is opaque.
       for (final element in named('_SliceBridge').evaluate()) {
@@ -179,7 +184,9 @@ void main() {
     await settle(tester);
     final inDialog = named('_SliceBridge', within: find.byKey(dialogKey));
     expect(tester.renderObject(inDialog), isNot(drawsBridge));
-    expect(overlayDraws(tester), 0);
+    expect(overlayDraws(tester, within: find.byKey(dialogKey)), 0);
+    // Only the draw after the page under (#254).
+    expect(overlayDraws(tester), 1);
     await close(tester, navigator);
   }, skip: skip);
 
@@ -208,7 +215,7 @@ void main() {
     final navigator = await pumpPage(tester, count: 2);
     await openDialog(navigator);
     await settle(tester);
-    expect(overlayDraws(tester), 1);
+    expect(overlayDraws(tester, within: find.byKey(dialogKey)), 1);
     expect(
       CNTabBarRouteObserver.routeModalRect.value,
       tester.getRect(find.byKey(dialogKey)),
