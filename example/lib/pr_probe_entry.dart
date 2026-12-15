@@ -259,6 +259,11 @@
 //     (#254, an opaque page pushed over a page with native views: what it
 //     paints before its first native view; AUTO=true pushes and pops over
 //     8 s, printing `CNB_SHOT 254-<step>`)
+//   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue256 \
+//     --dart-define=BCLIP=card
+//     (#256, a pushed page with a native view in a rounded clip, over a page
+//     with native views; BCLIP card, buttons or none; AUTO=true pushes and
+//     pops over 8 s, printing `CNB_SHOT 256-<step>`)
 //
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=gauge
 //     (2.3.0: CNGauge; AUTO=true moves the value every 2.5 s through the
@@ -333,6 +338,7 @@ import 'demos/issue247_date_picker_popup_dismiss_test.dart';
 import 'demos/pr249_tab_bar_identifiers_test.dart';
 import 'demos/issue251_252_custom_icon_size_test.dart';
 import 'demos/issue254_push_early_content_test.dart';
+import 'demos/issue256_rounded_clip_push_test.dart';
 import 'demos/issue226_foldable_cold_start_test.dart';
 import 'demos/issue227_tab_rail_press_labels_test.dart';
 import 'demos/issue229_glass_glow_seam_test.dart';
@@ -528,6 +534,9 @@ class _ProbeApp extends StatelessWidget {
     }
     if (_probe == 'issue254') {
       return const Issue254PushEarlyContentTestPage(autoCycle: _auto);
+    }
+    if (_probe == 'issue256') {
+      return const Issue256RoundedClipPushTestPage(autoCycle: _auto);
     }
     if (_probe == 'issue251') {
       return const Issue251CustomIconSizeTestPage(

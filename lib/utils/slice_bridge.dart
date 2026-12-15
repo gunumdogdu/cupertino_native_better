@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io' show Platform;
+import 'dart:ui' as ui show SceneBuilder;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -75,6 +77,24 @@ import 'package:flutter/widgets.dart';
 /// its own content isn't cut. (A view of a single point there left parts
 /// of the route over this one unpainted, in every Flutter version; one that
 /// covers the screen doesn't.)
+///
+/// **Rounded clips (#256).** In Flutter 3.47 (whose Dart is 3.13), what is
+/// painted after a native view inside a rounded clip (a card, a circle) is
+/// drawn above the native views only inside that clip; outside it, it is
+/// drawn in the base layer. That empty native view, and the bridges of a
+/// route that shows the routes under it, cut the whole base layer out, so
+/// what a pushed page paints after a card with a native view in it (its
+/// title, its tabs) wasn't painted while it slid in or off, or while it
+/// showed over a page with native views (a sheet). So in those times, on
+/// that engine, this also places an empty native view that covers the
+/// screen right after each rounded clip around the native view, outside it:
+/// what follows the clip is painted after a native view without a rounded
+/// clip again, in an overlay above the native views. One is placed per
+/// clip, by the first native view in it, as each frame is put together
+/// (the clip may be painted again without the view). A few are kept ready
+/// while native views are live, so they are there when a page first shows.
+/// Flutter 3.50 went back to drawing all of it in overlays, so none is
+/// placed there.
 class CNSliceBridge extends StatefulWidget {
   /// Wraps the native view [child].
   const CNSliceBridge({super.key, required this.child});
@@ -91,6 +111,113 @@ class CNSliceBridge extends StatefulWidget {
   /// The number of native views being tracked, for tests.
   @visibleForTesting
   static int get debugLiveCount => _live.length;
+
+  /// Whether the engine draws what is painted after a native view inside a
+  /// rounded clip above the native views only inside that clip (#256):
+  /// Flutter 3.47, whose Dart is 3.13, in an app running on iOS. Flutter
+  /// 3.50 reverted that change. Widget tests, which run on the computer,
+  /// don't get the empty native views.
+  static final bool _engineKeepsRoundedClips = _detectRoundedClipEngine();
+
+  static bool _detectRoundedClipEngine() {
+    try {
+      if (!Platform.isIOS) return false;
+      final match = RegExp(r'^(\d+)\.(\d+)\.').firstMatch(Platform.version);
+      return match != null && match[1] == '3' && match[2] == '13';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Overrides which engine [CNSliceBridge] assumes, for tests: true for
+  /// one that keeps what follows a native view in a rounded clip inside the
+  /// clip (Flutter 3.47), false for one that doesn't, null to detect it.
+  @visibleForTesting
+  static bool? debugRoundedClipEngineOverride;
+
+  static bool get _roundedClipEngine =>
+      debugRoundedClipEngineOverride ?? _engineKeepsRoundedClips;
+
+  /// Empty native views kept ready, on that engine while native views are
+  /// live, for the ones placed after rounded clips (#256). One created when
+  /// a page first needs it comes a frame or two after the page first shows,
+  /// and what the page paints after the clip isn't painted until then.
+  static final List<UiKitViewController> _spareExits = [];
+  static int _sparesPending = 0;
+  static bool _sparesUnavailable = false;
+
+  /// Whether a view is waiting for one.
+  static bool _exitsWaiting = false;
+
+  /// The fewest and the most kept ready.
+  static const int _spareMin = 4;
+  static const int _spareCap = 16;
+
+  /// How many are kept ready: as many as the most rounded clips around the
+  /// native views of one route, so a page like one already shown has them
+  /// all when it first shows.
+  static int get _spareTarget {
+    final clips = <ModalRoute<dynamic>?, int>{};
+    for (final entry in _live.entries) {
+      clips[entry.value] = (clips[entry.value] ?? 0) + entry.key._clipsAround;
+    }
+    var most = _spareMin;
+    for (final count in clips.values) {
+      if (count > most) most = count;
+    }
+    return most > _spareCap ? _spareCap : most;
+  }
+
+  static void _fillSpares() {
+    if (_sparesUnavailable || _live.isEmpty) return;
+    final target = _spareTarget;
+    while (_spareExits.length + _sparesPending < target) {
+      _sparesPending++;
+      PlatformViewsService.initUiKitView(
+            id: platformViewsRegistry.getNextPlatformViewId(),
+            viewType: 'CNSliceSentinel',
+            layoutDirection: TextDirection.ltr,
+          )
+          .then((controller) {
+            _sparesPending--;
+            if (_live.isEmpty) {
+              controller.dispose();
+              return;
+            }
+            _spareExits.add(controller);
+            if (_exitsWaiting) {
+              _exitsWaiting = false;
+              _changed();
+            }
+          })
+          .catchError((Object _) {
+            // No native side (a test, an older build).
+            _sparesPending--;
+            _sparesUnavailable = true;
+          });
+    }
+  }
+
+  /// Takes back the empty native views of a view that goes: kept ready
+  /// while native views are live, disposed with the spares once none is.
+  static void _giveBackExits(List<UiKitViewController> exits) {
+    if (_live.isEmpty) {
+      for (final exit in [...exits, ..._spareExits]) {
+        exit.dispose();
+      }
+      _spareExits.clear();
+      _sparesUnavailable = false;
+      _exitsWaiting = false;
+      return;
+    }
+    for (final exit in exits) {
+      if (_spareExits.length < _spareCap) {
+        _spareExits.add(exit);
+      } else {
+        exit.dispose();
+      }
+    }
+  }
 
   /// Whether [ro] is the draw this paints in a route's overlay: it paints
   /// nothing on screen, so the modal measure leaves it out.
@@ -183,6 +310,46 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
   UiKitViewController? _routeSentinel;
   bool _routeSentinelRequested = false;
 
+  /// The empty native views placed right after the rounded clips around the
+  /// view (#256), taken from the spares as the view needs them and given
+  /// back when it goes.
+  final List<UiKitViewController> _exits = [];
+  int _exitsNeeded = 0;
+
+  /// The rounded clips around the view, counted when it goes live on that
+  /// engine.
+  int _clipsAround = 0;
+
+  void _needExits(int count) {
+    if (!mounted || count <= _exitsNeeded) return;
+    setState(() => _exitsNeeded = count);
+  }
+
+  void _takeExits() {
+    if (_exits.length >= _exitsNeeded) return;
+    final spares = CNSliceBridge._spareExits;
+    while (_exits.length < _exitsNeeded && spares.isNotEmpty) {
+      _exits.add(spares.removeLast());
+    }
+    if (_exits.length < _exitsNeeded) CNSliceBridge._exitsWaiting = true;
+    scheduleMicrotask(CNSliceBridge._fillSpares);
+  }
+
+  /// The rounded clips the widgets above this view paint: the empty native
+  /// views for them are then taken before it first shows. The view still
+  /// counts the clips it is painted in, and asks for more.
+  int _roundedClipsAbove() {
+    var count = 0;
+    context.visitAncestorElements((element) {
+      if (element is RenderObjectElement &&
+          _clipsRounded(element.renderObject)) {
+        count++;
+      }
+      return true;
+    });
+    return count;
+  }
+
   void _createSentinel() {
     _sentinelRequested = true;
     _createSentinelView((controller) => _sentinel = controller);
@@ -227,6 +394,12 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
       _watchAnimations(route);
       CNSliceBridge._live[this] = route;
       CNSliceBridge._changed();
+      if (defaultTargetPlatform == TargetPlatform.iOS &&
+          CNSliceBridge._roundedClipEngine) {
+        _clipsAround = _roundedClipsAbove();
+        if (_clipsAround > _exitsNeeded) _exitsNeeded = _clipsAround;
+        scheduleMicrotask(CNSliceBridge._fillSpares);
+      }
     }
     if (!_portalDecided) {
       // Decided once: adding or removing the portal later would create the
@@ -253,6 +426,8 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
     _watchAnimations(null);
     CNSliceBridge._changes.removeListener(_onChanged);
     CNSliceBridge._live.remove(this);
+    CNSliceBridge._giveBackExits(_exits);
+    _exits.clear();
     CNSliceBridge._changed();
     super.dispose();
   }
@@ -272,6 +447,24 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
     return false;
   }
 
+  /// Whether the view places an empty native view after each rounded clip
+  /// around it (#256): on an engine that draws what follows the view outside
+  /// such a clip in the base layer, while this route shows the routes under
+  /// it and one of them has native views. The empty view after that route,
+  /// or the bridges of this one, then cut the whole base layer out.
+  bool get _closesClips {
+    if (defaultTargetPlatform != TargetPlatform.iOS ||
+        !CNSliceBridge._roundedClipEngine) {
+      return false;
+    }
+    final route = _route;
+    if (route == null || (route.opaque && !_routeInTransition)) return false;
+    for (final other in CNSliceBridge._live.values) {
+      if (other != route) return true;
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final view = View.maybeOf(context);
@@ -283,10 +476,14 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
       _sentinelRequested = true;
       scheduleMicrotask(_createSentinel);
     }
+    final closesClips = _closesClips && !screen.isEmpty;
+    if (closesClips) _takeExits();
     final Widget child = _SliceBridge(
       bridges: bridges,
       screen: screen,
       sentinelId: bridges ? _sentinel?.id : null,
+      exitIds: closesClips ? [for (final exit in _exits) exit.id] : null,
+      onExitsNeeded: (count) => scheduleMicrotask(() => _needExits(count)),
       child: widget.child,
     );
     final portal = _portal;
@@ -347,6 +544,8 @@ class _SliceBridge extends SingleChildRenderObjectWidget {
     required this.bridges,
     required this.screen,
     required this.sentinelId,
+    required this.exitIds,
+    required this.onExitsNeeded,
     required super.child,
   });
 
@@ -354,11 +553,20 @@ class _SliceBridge extends SingleChildRenderObjectWidget {
   final Size screen;
   final int? sentinelId;
 
+  /// The empty native views to place after the rounded clips around the
+  /// view (#256), or null when none are placed.
+  final List<int>? exitIds;
+
+  /// Called with the number of those needed when there are fewer.
+  final ValueChanged<int> onExitsNeeded;
+
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderSliceBridge(
     bridges: bridges,
     screen: screen,
     sentinelId: sentinelId,
+    exitIds: exitIds,
+    onExitsNeeded: onExitsNeeded,
   );
 
   @override
@@ -369,18 +577,96 @@ class _SliceBridge extends SingleChildRenderObjectWidget {
     renderObject
       ..bridges = bridges
       ..screen = screen
-      ..sentinelId = sentinelId;
+      ..sentinelId = sentinelId
+      ..exitIds = exitIds
+      ..onExitsNeeded = onExitsNeeded;
   }
 }
+
+/// An empty native view placed right after a rounded clip (#256).
+class _ClipExitLayer extends PlatformViewLayer {
+  _ClipExitLayer({required super.rect, required super.viewId});
+}
+
+/// Left right after a native view while it places empty native views after
+/// the rounded clips around it (#256): it has them placed as each frame is
+/// put together, which reaches it every frame.
+class _ClipWatchLayer extends ContainerLayer {
+  _ClipWatchLayer(this._box, this.rect);
+
+  final _RenderSliceBridge _box;
+
+  /// The screen, in this layer's coordinates.
+  final Rect rect;
+
+  @override
+  bool get alwaysNeedsAddToScene => true;
+
+  @override
+  void addToScene(ui.SceneBuilder builder) => _box._closeClips(this);
+}
+
+/// Puts [layer] right after [anchor], in its parent. The layers after
+/// [anchor] are held while they move, so none is disposed.
+void _insertAfter(Layer anchor, Layer layer) {
+  final parent = anchor.parent!;
+  final after = <LayerHandle<Layer>>[
+    for (
+      Layer? next = anchor.nextSibling;
+      next != null;
+      next = next.nextSibling
+    )
+      LayerHandle<Layer>(next),
+  ];
+  for (final handle in after) {
+    handle.layer!.remove();
+  }
+  parent.append(layer);
+  for (final handle in after) {
+    parent.append(handle.layer!);
+    handle.layer = null;
+  }
+}
+
+bool _isRoundedClip(Layer layer) =>
+    layer is ClipRRectLayer ||
+    layer is ClipRSuperellipseLayer ||
+    layer is ClipPathLayer;
+
+/// Whether [ro] paints a rounded clip around its child.
+bool _clipsRounded(RenderObject ro) => switch (ro) {
+  RenderClipRRect(:final clipBehavior) ||
+  RenderClipRSuperellipse(:final clipBehavior) ||
+  RenderClipOval(:final clipBehavior) ||
+  RenderClipPath(:final clipBehavior) ||
+  RenderPhysicalModel(:final clipBehavior) ||
+  RenderPhysicalShape(:final clipBehavior) => clipBehavior != Clip.none,
+  _ => false,
+};
 
 class _RenderSliceBridge extends RenderProxyBox {
   _RenderSliceBridge({
     required bool bridges,
     required Size screen,
     required int? sentinelId,
+    required List<int>? exitIds,
+    required this.onExitsNeeded,
   }) : _bridges = bridges,
        _screen = screen,
-       _sentinelId = sentinelId;
+       _sentinelId = sentinelId,
+       _exitIds = exitIds;
+
+  ValueChanged<int> onExitsNeeded;
+
+  List<int>? _exitIds;
+  set exitIds(List<int>? value) {
+    if (listEquals(value, _exitIds)) return;
+    _exitIds = value;
+    markNeedsPaint();
+  }
+
+  /// The empty native views this view placed after the clips around it.
+  final List<_ClipExitLayer> _placed = [];
 
   int? _sentinelId;
   set sentinelId(int? value) {
@@ -419,6 +705,97 @@ class _RenderSliceBridge extends RenderProxyBox {
     super.paint(context, offset);
     // After the native view: in the content painted after it.
     if (_bridges) _drawScreenBridge(this, context, offset, _screen);
+    _watchClips(context, offset);
+  }
+
+  /// The layer left after the native view while [exitIds] is set.
+  _ClipWatchLayer? _watch;
+
+  void _watchClips(PaintingContext context, Offset offset) {
+    final rect = _exitIds == null || child == null
+        ? null
+        : _screenRectIn(this, _screen);
+    if (rect == null) {
+      _watch = null;
+      _removeExits();
+      return;
+    }
+    final watch = _watch = _ClipWatchLayer(this, rect.shift(offset));
+    context.addLayer(watch);
+  }
+
+  /// Places an empty native view that covers the screen right after each
+  /// rounded clip around [watch] that has none, outside the clip (#256):
+  /// what follows the clip is then painted after a native view without a
+  /// rounded clip. Called as each frame is put together, so a clip painted
+  /// again without this view (behind a repaint boundary inside the clip)
+  /// gets one too. One placed by another view in the clip is kept.
+  void _closeClips(_ClipWatchLayer watch) {
+    final ids = _exitIds;
+    if (ids == null || watch != _watch || !attached) return;
+    final kept = <_ClipExitLayer>{};
+    final open = <({ContainerLayer clip, Rect rect})>[];
+    // From the coordinates the view paints in to those of each layer's
+    // parent.
+    var toOuter = Matrix4.identity();
+    Layer inner = watch;
+    var layer = watch.parent;
+    while (layer != null) {
+      final step = Matrix4.identity();
+      layer.applyTransform(inner, step);
+      toOuter = step..multiply(toOuter);
+      if (layer.parent != null && _isRoundedClip(layer)) {
+        final next = layer.nextSibling;
+        if (next is _ClipExitLayer) {
+          kept.add(next);
+        } else {
+          open.add((
+            clip: layer,
+            rect: MatrixUtils.transformRect(toOuter, watch.rect),
+          ));
+        }
+      }
+      inner = layer;
+      layer = layer.parent;
+    }
+    // Those this view placed that aren't after a clip around it any more
+    // are taken out; one still in the frame isn't placed again in it.
+    final busy = {for (final exit in kept) exit.viewId};
+    for (final exit in _placed) {
+      if (kept.contains(exit)) continue;
+      if (exit.attached) busy.add(exit.viewId);
+      exit.remove();
+    }
+    _placed
+      ..clear()
+      ..addAll(kept.where((exit) => ids.contains(exit.viewId)));
+    final free = [
+      for (final id in ids)
+        if (!busy.contains(id)) id,
+    ];
+    for (var i = 0; i < open.length && i < free.length; i++) {
+      final exit = _ClipExitLayer(rect: open[i].rect, viewId: free[i]);
+      _insertAfter(open[i].clip, exit);
+      _placed.add(exit);
+    }
+    if (open.length > free.length) {
+      onExitsNeeded(ids.length + open.length - free.length);
+    }
+  }
+
+  /// Removes the empty native views this view placed.
+  void _removeExits() {
+    for (final exit in _placed) {
+      exit.remove();
+    }
+    _placed.clear();
+  }
+
+  @override
+  void detach() {
+    _watch = null;
+    _removeExits();
+    super.detach();
   }
 }
 
