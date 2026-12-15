@@ -180,7 +180,11 @@ void main() {
 
   Set<int> viewsIn(ContainerLayer layer) {
     final ids = <int>{};
-    for (var child = layer.firstChild; child != null; child = child.nextSibling) {
+    for (
+      var child = layer.firstChild;
+      child != null;
+      child = child.nextSibling
+    ) {
       if (child is PlatformViewLayer) ids.add(child.viewId);
       if (child is ContainerLayer) ids.addAll(viewsIn(child));
     }
@@ -249,7 +253,6 @@ void main() {
               next.viewId,
     ];
   }
-
 
   testWidgets(
     'on Flutter 3.47 an empty native view covering the screen goes right '

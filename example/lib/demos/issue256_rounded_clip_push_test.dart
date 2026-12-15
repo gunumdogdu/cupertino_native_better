@@ -240,10 +240,7 @@ class _PhotoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = CNButton.icon(
-      icon: CNSymbol(symbol),
-      onPressed: onPressed,
-    );
+    final button = CNButton.icon(icon: CNSymbol(symbol), onPressed: onPressed);
     return _bClip == 'buttons' ? ClipOval(child: button) : button;
   }
 }
