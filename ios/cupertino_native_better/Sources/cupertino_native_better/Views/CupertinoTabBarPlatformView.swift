@@ -1388,11 +1388,11 @@ channel.setMethodCallHandler { [weak self] call, result in
   }
 
   static func loadFlutterAsset(_ assetPath: String, size: CGSize? = nil) -> UIImage? {
-    return fitted(ImageUtils.loadFlutterAsset(assetPath, size: size), in: size)
+    return ImageUtils.barItemImage(fitted(ImageUtils.loadFlutterAsset(assetPath, size: size), in: size))
   }
 
   static func createImageFromData(_ data: Data, format: String?, scale: CGFloat, size: CGSize? = nil) -> UIImage? {
-    return fitted(ImageUtils.createImageFromData(data, format: format, size: size, scale: scale), in: size)
+    return ImageUtils.barItemImage(fitted(ImageUtils.createImageFromData(data, format: format, size: size, scale: scale), in: size))
   }
 
   /// `image` scaled to fit `size`, keeping its aspect ratio. An SVG comes

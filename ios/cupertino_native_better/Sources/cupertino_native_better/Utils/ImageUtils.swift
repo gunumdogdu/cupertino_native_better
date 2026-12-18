@@ -464,5 +464,19 @@ final class ImageUtils {
     guard isEffectivelyMonochrome(image) else { return image }
     return image.withRenderingMode(.alwaysTemplate)
   }
+
+  /// `image` for a bar item: a template when it is monochrome, so the bar's
+  /// tint applies, otherwise drawn as it is (`.alwaysOriginal`).
+  ///
+  /// `UITabBar` draws an image with the `.automatic` rendering mode as a
+  /// template, so a multi-colour picture (a flag, a photo) became a
+  /// one-colour silhouette; native apps mark such images `.alwaysOriginal`.
+  static func barItemImage(_ image: UIImage?) -> UIImage? {
+    guard let image = image else { return nil }
+    if image.renderingMode != .automatic { return image }
+    return isEffectivelyMonochrome(image)
+      ? image.withRenderingMode(.alwaysTemplate)
+      : image.withRenderingMode(.alwaysOriginal)
+  }
 }
 
