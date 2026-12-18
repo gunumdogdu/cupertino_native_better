@@ -210,6 +210,7 @@ class CNTabBar extends StatefulWidget {
     this.autoHideOnModal = true,
     this.autoHideOnPageTransition = true,
     this.onMenuSelected,
+    this.onItemFrames,
   }) : assert(items.length >= 2, 'Tab bar must have at least 2 items'),
        assert(
          items.length <= 5,
@@ -401,6 +402,16 @@ class CNTabBar extends StatefulWidget {
   /// [CNPopupMenuButton.onPathSelected].
   final void Function(int index, List<int> path)? onMenuSelected;
 
+  /// Where each item's icon is on the screen, in item order and in global
+  /// coordinates, after each layout of the native bar that moves one: to
+  /// open a popover from an item, or to point at it (an app tour). The iOS 26
+  /// bar is a capsule narrower than the widget, so the items are not where an
+  /// even split of its width would put them.
+  ///
+  /// Called with null while the icons can't be told apart one per item, and
+  /// never by the Flutter bar drawn below iOS 26 and on other platforms.
+  final ValueChanged<List<Rect>?>? onItemFrames;
+
   /// Renders the custom icons of [items] ahead of the bar's first mount.
   ///
   /// Pass the same [items] and [iconSize] as the bar, so its first build
@@ -457,6 +468,9 @@ class _CNTabBarState extends State<CNTabBar> {
   /// on the view, such as in the room above the bar or beside the iOS 26
   /// capsule, goes to the Flutter content behind the bar, as in a native app.
   List<Rect>? _touchRegions;
+
+  /// On the native view, to put [CNTabBar.onItemFrames] on the screen.
+  final GlobalKey _nativeViewKey = GlobalKey();
   List<String>? _lastLabels;
   List<String>? _lastSymbols;
   List<String>? _lastActiveSymbols;
@@ -1125,6 +1139,7 @@ class _CNTabBarState extends State<CNTabBar> {
           );
 
     final platformView = PlatformViewTouchRegions(
+      key: _nativeViewKey,
       regions: _touchRegions,
       child: nativeView,
     );
@@ -1310,6 +1325,28 @@ class _CNTabBarState extends State<CNTabBar> {
       final next = regions == null || regions.isEmpty ? null : regions;
       if (mounted && !listEquals(next, _touchRegions)) {
         setState(() => _touchRegions = next);
+      }
+    } else if (call.method == 'itemFrames') {
+      // Not on the screen yet: no frames rather than frames in the wrong place.
+      final box = _nativeViewKey.currentContext?.findRenderObject();
+      final onScreen = box is RenderBox && box.attached && box.hasSize;
+      final frames = !onScreen
+          ? null
+          : (call.arguments as List?)
+                ?.map((r) => (r as List).cast<num>())
+                .where((r) => r.length == 4)
+                .map(
+                  (r) =>
+                      box.localToGlobal(
+                        Offset(r[0].toDouble(), r[1].toDouble()),
+                      ) &
+                      Size(r[2].toDouble(), r[3].toDouble()),
+                )
+                .toList();
+      if (mounted) {
+        widget.onItemFrames?.call(
+          frames == null || frames.isEmpty ? null : List.unmodifiable(frames),
+        );
       }
     } else if (call.method == 'menuSelected') {
       final args = call.arguments as Map?;

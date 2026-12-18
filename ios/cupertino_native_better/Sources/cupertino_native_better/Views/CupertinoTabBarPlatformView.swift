@@ -1096,6 +1096,7 @@ channel.setMethodCallHandler { [weak self] call, result in
   /// What Flutter was last told about where the bars take touches, in the
   /// container's coordinates; nil for everywhere.
   private var sentTouchRegions: [CGRect]?
+  private var sentItemFrames: [CGRect]?
   private var touchRegionsScheduled = false
 
   /// Has [bar] tell Flutter where it takes touches after each layout.
@@ -1112,6 +1113,7 @@ channel.setMethodCallHandler { [weak self] call, result in
       guard let self else { return }
       self.touchRegionsScheduled = false
       self.sendTouchRegions()
+      self.sendItemFrames()
     }
   }
 
@@ -1148,6 +1150,24 @@ channel.setMethodCallHandler { [weak self] call, result in
       [Double($0.minX), Double($0.minY), Double($0.width), Double($0.height)]
     }
     channel.invokeMethod("touchRegions", arguments: args)
+  }
+
+  /// Tells Flutter where each item's icon is, in item order and in the
+  /// container's coordinates, so the app can open a popover from an item or
+  /// point at it. Nil while a bar's icons can't be told apart.
+  private func sendItemFrames() {
+    var frames: [CGRect]? = []
+    for case let bar as CNDotTabBar in [tabBar, tabBarLeft, tabBarRight] where bar.superview === container {
+      guard let icons = bar.itemIconFrames() else { frames = nil; break }
+      frames?.append(contentsOf: icons.map { bar.convert($0, to: container) })
+    }
+    if frames?.isEmpty == true { frames = nil }
+    guard frames != sentItemFrames else { return }
+    sentItemFrames = frames
+    let args: [[Double]]? = frames?.map {
+      [Double($0.minX), Double($0.minY), Double($0.width), Double($0.height)]
+    }
+    channel.invokeMethod("itemFrames", arguments: args)
   }
 
   /// How much a custom label is taller than the native 10pt one. The bar
@@ -1388,11 +1408,11 @@ channel.setMethodCallHandler { [weak self] call, result in
   }
 
   static func loadFlutterAsset(_ assetPath: String, size: CGSize? = nil) -> UIImage? {
-    return fitted(ImageUtils.loadFlutterAsset(assetPath, size: size), in: size)
+    return ImageUtils.barItemImage(fitted(ImageUtils.loadFlutterAsset(assetPath, size: size), in: size))
   }
 
   static func createImageFromData(_ data: Data, format: String?, scale: CGFloat, size: CGSize? = nil) -> UIImage? {
-    return fitted(ImageUtils.createImageFromData(data, format: format, size: size, scale: scale), in: size)
+    return ImageUtils.barItemImage(fitted(ImageUtils.createImageFromData(data, format: format, size: size, scale: scale), in: size))
   }
 
   /// `image` scaled to fit `size`, keeping its aspect ratio. An SVG comes
