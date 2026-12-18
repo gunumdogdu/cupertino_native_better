@@ -498,6 +498,14 @@ final class CNDotTabBar: CNLabelFontTabBar {
 
   /// The icons of each item, one column per item from left to right, or nil
   /// when they can't be told apart.
+  /// Each item's icon, in item order and in the bar's coordinates: the
+  /// largest copy in its column (the selection lens holds a second one). Nil
+  /// while the icons can't be told apart one per item, such as before the
+  /// first layout.
+  func itemIconFrames() -> [CGRect]? {
+    return iconColumns()?.map { $0.max(by: { $0.width < $1.width }) ?? .zero }
+  }
+
   private func iconColumns() -> [[CGRect]]? {
     guard let items = items else { return nil }
     let icons = iconFrames(reach: 8)
