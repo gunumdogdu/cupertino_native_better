@@ -403,14 +403,27 @@ class CNTabBar extends StatefulWidget {
   /// [CNPopupMenuButton.onPathSelected].
   final void Function(int index, List<int> path)? onMenuSelected;
 
-  /// Where each item's icon is on the screen, in item order and in global
-  /// coordinates, after each layout of the native bar that moves one: to
-  /// open a popover from an item, or to point at it (an app tour). The iOS 26
-  /// bar is a capsule narrower than the widget, so the items are not where an
-  /// even split of its width would put them.
+  /// Where each item's icon is, in item order and in the bar's own
+  /// coordinates (its top-left corner is 0, 0), after each layout of the
+  /// native bar that moves one: to open a popover from an item, or to point
+  /// at it (an app tour). The iOS 26 bar is a capsule narrower than the
+  /// widget, so the items are not where an even split of its width would put
+  /// them.
   ///
-  /// Called with null while the icons can't be told apart one per item, and
-  /// never by the Flutter bar drawn below iOS 26 and on other platforms.
+  /// The bar can move on the screen without laying out again (a page sliding
+  /// in, padding that animates), so put a frame on the screen when it is
+  /// used, with a [GlobalKey] on the bar:
+  ///
+  /// ```dart
+  /// final bar = barKey.currentContext!.findRenderObject()! as RenderBox;
+  /// final onScreen = bar.localToGlobal(frame.topLeft) & frame.size;
+  /// CNPopover.show(context: context, anchorRect: onScreen, content: content);
+  /// ```
+  ///
+  /// Called with null while the icons can't be told apart one per item. Only
+  /// the native iOS bar without a [searchItem] calls it: not the bar with a
+  /// search item, the macOS bar, nor the Flutter bar drawn below iOS 26 and on
+  /// other platforms.
   final ValueChanged<List<Rect>?>? onItemFrames;
 
   /// Renders the custom icons of [items] ahead of the bar's first mount.
@@ -470,7 +483,8 @@ class _CNTabBarState extends State<CNTabBar> {
   /// capsule, goes to the Flutter content behind the bar, as in a native app.
   List<Rect>? _touchRegions;
 
-  /// On the native view, to put [CNTabBar.onItemFrames] on the screen.
+  /// On the native view, to put [CNTabBar.onItemFrames] in the bar's
+  /// coordinates.
   final GlobalKey _nativeViewKey = GlobalKey();
   List<String>? _lastLabels;
   List<String>? _lastSymbols;
@@ -1344,27 +1358,36 @@ class _CNTabBarState extends State<CNTabBar> {
         setState(() => _touchRegions = next);
       }
     } else if (call.method == 'itemFrames') {
-      // Not on the screen yet: no frames rather than frames in the wrong place.
-      final box = _nativeViewKey.currentContext?.findRenderObject();
-      final onScreen = box is RenderBox && box.attached && box.hasSize;
-      final frames = !onScreen
+      if (!mounted) return null;
+      // In the bar's coordinates, not the screen's: the bar can move on the
+      // screen without the native bar laying out again, which would leave
+      // screen rects behind. Not laid out yet: no frames rather than frames
+      // in the wrong place.
+      final view = _nativeViewKey.currentContext?.findRenderObject();
+      final bar = context.findRenderObject();
+      final placed =
+          view is RenderBox &&
+          bar is RenderBox &&
+          view.attached &&
+          view.hasSize &&
+          bar.attached;
+      final frames = !placed
           ? null
           : (call.arguments as List?)
                 ?.map((r) => (r as List).cast<num>())
                 .where((r) => r.length == 4)
                 .map(
                   (r) =>
-                      box.localToGlobal(
+                      view.localToGlobal(
                         Offset(r[0].toDouble(), r[1].toDouble()),
+                        ancestor: bar,
                       ) &
                       Size(r[2].toDouble(), r[3].toDouble()),
                 )
                 .toList();
-      if (mounted) {
-        widget.onItemFrames?.call(
-          frames == null || frames.isEmpty ? null : List.unmodifiable(frames),
-        );
-      }
+      widget.onItemFrames?.call(
+        frames == null || frames.isEmpty ? null : List.unmodifiable(frames),
+      );
     } else if (call.method == 'menuSelected') {
       final args = call.arguments as Map?;
       final idx = (args?['index'] as num?)?.toInt();
