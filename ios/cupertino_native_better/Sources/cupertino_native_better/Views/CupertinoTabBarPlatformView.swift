@@ -375,8 +375,14 @@ class CupertinoTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelega
       // Capture selectedIndex for restoration after item re-assignment
       let capturedSelectedIndex = selectedIndex
       let capturedLeftEnd = leftEnd
+      let hasTitles = labels.contains { !$0.isEmpty }
       DispatchQueue.main.async { [weak self, weak left, weak right] in
         guard let self = self, let left = left, let right = right else { return }
+        // Without titles there is nothing for this workaround to render, and
+        // on iOS 26 it is visible: it runs before the platform view is in a
+        // window, and the Liquid Glass selection then slides in from the first
+        // item to the selected one on launch. Skip it.
+        guard hasTitles else { return }
         self.container.setNeedsLayout()
         self.container.layoutIfNeeded()
         left.setNeedsLayout()
@@ -457,8 +463,15 @@ class CupertinoTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelega
       // perceives as an animation from 0 to the current index after a
       // modal-close recreate.
       let capturedSelectedIndex = selectedIndex
+      let hasTitles = labels.contains { !$0.isEmpty }
       DispatchQueue.main.async { [weak self, weak bar] in
         guard let self = self, let bar = bar else { return }
+        // Without titles there is nothing for this workaround to render, and
+        // on iOS 26 it is visible: it lays the bar out and re-assigns its
+        // items before the platform view is in a window, and the Liquid Glass
+        // selection then slides in from the first item to the selected one on
+        // launch. Skip it; UIKit lays the bar out once, already on its item.
+        guard hasTitles else { return }
         self.container.setNeedsLayout()
         self.container.layoutIfNeeded()
         bar.setNeedsLayout()
