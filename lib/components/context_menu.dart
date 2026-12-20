@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../utils/native_context_menu.dart';
+import '../utils/native_menu_callbacks.dart';
 import '../utils/slice_bridge.dart';
 import '../utils/theme_helper.dart';
 import 'popup_menu_button.dart';
@@ -166,6 +167,14 @@ class CNContextMenuState extends State<CNContextMenu> {
   MethodChannel? _previewChannel;
   bool? _lastIsDark;
 
+  /// The callback of each menu sent to the preview view, which reports the
+  /// version of the menu a choice came from: a menu that is open keeps its
+  /// entries while the widget is rebuilt with new ones (#259).
+  final NativeMenuCallbacks<ValueChanged<List<int>>> _menuCallbacks =
+      NativeMenuCallbacks();
+  MethodChannel? _menuSentTo;
+  int _menuTicket = 0;
+
   /// The `previewBuilder` widget, built off screen in the overlay from when a
   /// finger goes down until the menu closes (#209).
   final OverlayPortalController _detailPortal = OverlayPortalController();
@@ -187,7 +196,11 @@ class CNContextMenuState extends State<CNContextMenu> {
     super.didUpdateWidget(oldWidget);
     final channel = _previewChannel;
     if (channel == null) return;
-    if (!identical(oldWidget.items, widget.items)) _sendMenu();
+    if (!identical(oldWidget.items, widget.items)) {
+      _sendMenu();
+    } else {
+      _menuCallbacks.refresh(widget.onSelected);
+    }
     if ((oldWidget.previewBuilder == null) != (widget.previewBuilder == null)) {
       channel
           .invokeMethod<void>('setUsesDetailPreview', {
@@ -227,9 +240,12 @@ class CNContextMenuState extends State<CNContextMenu> {
       if (call.method == 'opened') _detailTimeout?.cancel();
       if (call.method == 'closed') _hideDetail();
       if (call.method == 'selected' && widget.enabled) {
-        final path = (call.arguments as Map?)?['path'] as List?;
+        final args = call.arguments as Map?;
+        final path = args?['path'] as List?;
         if (path != null && path.isNotEmpty) {
-          widget.onSelected(
+          final onSelected =
+              _menuCallbacks.callbackFor(args?['version']) ?? widget.onSelected;
+          onSelected(
             List<int>.unmodifiable(path.map((e) => (e as num).toInt())),
           );
         }
@@ -242,10 +258,32 @@ class CNContextMenuState extends State<CNContextMenu> {
   Future<void> _sendMenu() async {
     final channel = _previewChannel;
     if (channel == null) return;
-    final menu = await encodeNativeContextMenu(context, widget.items);
-    if (menu == null || !identical(channel, _previewChannel)) return;
+    final ticket = ++_menuTicket;
+    final items = widget.items;
+    final onSelected = widget.onSelected;
+    final menu = await encodeNativeContextMenu(context, items);
+    // A newer menu is on its way, or the view is gone.
+    if (menu == null ||
+        ticket != _menuTicket ||
+        !identical(channel, _previewChannel)) {
+      return;
+    }
+    final changed = _menuCallbacks.update(
+      menu,
+      menuCallback(
+        shownItems: items,
+        shownCallback: onSelected,
+        currentItems: widget.items,
+        currentCallback: widget.onSelected,
+      ),
+    );
+    if (!changed && identical(channel, _menuSentTo)) return;
+    _menuSentTo = channel;
     await channel
-        .invokeMethod<void>('setMenu', {'menu': menu})
+        .invokeMethod<void>('setMenu', {
+          'menu': menu,
+          'version': _menuCallbacks.version,
+        })
         .catchError((_) {});
   }
 
@@ -359,14 +397,23 @@ class CNContextMenuState extends State<CNContextMenu> {
     final position = globalPosition ?? _centre();
     if (position == null) return;
     _showing = true;
+    // The menu keeps these entries while it is open, whatever the widget is
+    // rebuilt with: a choice runs the callback that came with them (#259).
+    final items = widget.items;
+    final onSelected = widget.onSelected;
     try {
       final path = await showNativeContextMenu(
         context,
-        items: widget.items,
+        items: items,
         globalPosition: position,
       );
       if (path != null && path.isNotEmpty && mounted) {
-        widget.onSelected(List<int>.unmodifiable(path));
+        menuCallback(
+          shownItems: items,
+          shownCallback: onSelected,
+          currentItems: widget.items,
+          currentCallback: widget.onSelected,
+        )(List<int>.unmodifiable(path));
       }
     } finally {
       _showing = false;

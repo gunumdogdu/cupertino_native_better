@@ -264,6 +264,9 @@
 //     (#256, a pushed page with a native view in a rounded clip, over a page
 //     with native views; BCLIP card, buttons or none; AUTO=true pushes and
 //     pops over 8 s, printing `CNB_SHOT 256-<step>`)
+//   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue259
+//     (#259, every menu rebuilt with a new label and callback every FLIP
+//     seconds, 4 by default; pick an item after a flip and read "Ran")
 //
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=gauge
 //     (2.3.0: CNGauge; AUTO=true moves the value every 2.5 s through the
@@ -339,6 +342,7 @@ import 'demos/pr249_tab_bar_identifiers_test.dart';
 import 'demos/issue251_252_custom_icon_size_test.dart';
 import 'demos/issue254_push_early_content_test.dart';
 import 'demos/issue256_rounded_clip_push_test.dart';
+import 'demos/issue259_menu_rebuild_test.dart';
 import 'demos/issue226_foldable_cold_start_test.dart';
 import 'demos/issue227_tab_rail_press_labels_test.dart';
 import 'demos/issue229_glass_glow_seam_test.dart';
@@ -538,6 +542,7 @@ class _ProbeApp extends StatelessWidget {
     if (_probe == 'issue256') {
       return const Issue256RoundedClipPushTestPage(autoCycle: _auto);
     }
+    if (_probe == 'issue259') return const Issue259MenuRebuildTestPage();
     if (_probe == 'issue251') {
       return const Issue251CustomIconSizeTestPage(
         initialEmBox: bool.fromEnvironment('EMBOX'),

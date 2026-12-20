@@ -23,13 +23,17 @@ import UIKit
 /// size, when that comes in (#213).
 ///
 /// Channel `CNContextMenuPreview_<id>`:
-/// - Dart → native: `setMenu {menu}` (encoded by `encodePopupMenuEntries`),
+/// - Dart → native: `setMenu {menu, version}` (encoded by
+///   `encodePopupMenuEntries`),
 ///   `setPreview {rgba, pixelWidth, pixelHeight}` (the child, drawn when the
 ///   finger goes down), `setDetailPreview {rgba, pixelWidth, pixelHeight,
 ///   width, height}` (the builder's widget, drawn off screen when the finger
 ///   goes down), `setUsesDetailPreview {enabled}`, `setBrightness {isDark}`,
 ///   `setCornerRadius {radius}`. A picture is raw premultiplied RGBA pixels.
-/// - native → Dart: `selected {path}`, `opened`, `closed`.
+/// - native → Dart: `selected {path, version}` (the version of the menu that
+///   was open: a menu sent while one is open shows from the next press, so
+///   Dart runs the callback that came with the entries chosen, #259),
+///   `opened`, `closed`.
 final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIContextMenuInteractionDelegate {
   private let channel: FlutterMethodChannel
   private let container: UIView
@@ -37,6 +41,8 @@ final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIC
   /// lifts it, and Flutter's own child is under it the rest of the time.
   private let previewImage = UIImageView()
   private var menuLevel: PopupMenuLevel?
+  /// The version Dart gave `menuLevel`, reported back with a choice (#259).
+  private var menuVersion: Int?
   private var cornerRadius: CGFloat = 12
   /// Whether the menu lifts the `previewBuilder` widget (#209).
   private var usesDetailPreview = false
@@ -74,6 +80,7 @@ final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIC
       switch call.method {
       case "setMenu":
         self.menuLevel = (args?["menu"] as? [String: Any]).map { PopupMenuLevel(dict: $0) }
+        self.menuVersion = (args?["version"] as? NSNumber)?.intValue
         result(nil)
       case "setPreview":
         let width = self.container.bounds.width
@@ -150,6 +157,7 @@ final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIC
     configurationForMenuAtLocation location: CGPoint
   ) -> UIContextMenuConfiguration? {
     guard let level = menuLevel else { return nil }
+    let version = menuVersion
     let scale = container.window?.screen.scale ?? UIScreen.main.scale
     // UIKit asks for the controller as the menu comes up, after this (the
     // picture is drawn when the finger goes down). If the picture hasn't
@@ -158,7 +166,9 @@ final class CNContextMenuPreviewPlatformView: NSObject, FlutterPlatformView, UIC
       usesDetailPreview ? { [weak self] in self?.makeDetailController() } : nil
     return UIContextMenuConfiguration(identifier: nil, previewProvider: provider) { [weak self] _ in
       let children = PopupMenuBuilder.elements(level: level, iconScale: scale) { path in
-        self?.channel.invokeMethod("selected", arguments: ["path": path])
+        var args: [String: Any] = ["path": path]
+        if let version { args["version"] = version }
+        self?.channel.invokeMethod("selected", arguments: args)
       }
       return UIMenu(title: "", children: children)
     }

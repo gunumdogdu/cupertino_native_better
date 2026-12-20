@@ -18,6 +18,7 @@ import '../utils/cupertino_ui_bridge.dart';
 import '../utils/icon_renderer.dart';
 import '../utils/layout_direction.dart';
 import '../utils/modal_geometry.dart';
+import '../utils/native_menu_callbacks.dart';
 import '../utils/optional_method_call.dart';
 import '../utils/platform_view_guard.dart';
 import '../utils/popup_menu_encoder.dart';
@@ -480,6 +481,19 @@ class _CNTabBarState extends State<CNTabBar> {
   double? _lastSplitSpacing;
   double? _lastIconSize;
   String? _lastMenusKey;
+
+  /// The [CNTabBar.onMenuSelected] of each set of menus sent, which the bar
+  /// reports with a choice: a menu that is open keeps its entries while the
+  /// bar is rebuilt with new ones (#259).
+  final NativeMenuCallbacks<void Function(int index, List<int> path)?>
+  _menuCallbacks = NativeMenuCallbacks();
+
+  /// Records [menus] with the current [CNTabBar.onMenuSelected] and returns
+  /// their version.
+  int _menusVersion(List<Map<String, Object?>?> menus) {
+    _menuCallbacks.update(menus, widget.onMenuSelected);
+    return _menuCallbacks.version;
+  }
 
   /// [_imagesKey] of the items the creation params were prepared from, and
   /// of the items last sent to the native bar.
@@ -1007,7 +1021,10 @@ class _CNTabBarState extends State<CNTabBar> {
       'activeImageAssetData': activeImageAssetData,
       'imageAssetFormats': imageAssetFormats,
       'activeImageAssetFormats': activeImageAssetFormats,
-      'menus': ?_encodeMenus(),
+      ...switch (_encodeMenus()) {
+        final menus? => {'menus': menus, 'menusVersion': _menusVersion(menus)},
+        null => const {},
+      },
       ..._itemOptions(items),
       'iconScale': capturedDevicePixelRatio,
       'sfSymbolSizes': sizes,
@@ -1353,7 +1370,10 @@ class _CNTabBarState extends State<CNTabBar> {
       final idx = (args?['index'] as num?)?.toInt();
       final path = (args?['path'] as List?)?.cast<num>().map((e) => e.toInt());
       if (idx != null && path != null && path.isNotEmpty) {
-        widget.onMenuSelected?.call(idx, List.unmodifiable(path));
+        final onMenuSelected =
+            _menuCallbacks.callbackFor(args?['version']) ??
+            widget.onMenuSelected;
+        onMenuSelected?.call(idx, List.unmodifiable(path));
       }
     } else if (call.method == 'actionPressed') {
       final args = call.arguments as Map?;
@@ -1418,12 +1438,18 @@ class _CNTabBarState extends State<CNTabBar> {
     final bg = resolveColorToArgb(widget.backgroundColor, context);
     final iconScale = MediaQuery.of(context).devicePixelRatio;
     final menus = _encodeMenus();
+    // Also hands the menus that are up the newest callback when they
+    // haven't changed.
+    final menusVersion = menus == null ? null : _menusVersion(menus);
 
     final menusKey = _menusKey(menus);
     if (_lastMenusKey != menusKey) {
       _lastMenusKey = menusKey;
       try {
-        await ch.invokeMethod('setMenus', {'menus': menus ?? const []});
+        await ch.invokeMethod('setMenus', {
+          'menus': menus ?? const [],
+          'version': ?menusVersion,
+        });
       } catch (_) {
         // The bar is gone, e.g. hidden under a sheet; it is created again
         // with its current menus.
@@ -1692,13 +1718,24 @@ class _CNTabBarState extends State<CNTabBar> {
       widget.onTap(index);
       return;
     }
+    // The sheet keeps these entries while it is up, whatever the bar is
+    // rebuilt with: a choice runs the callback that came with them (#259).
+    final onMenuSelected = widget.onMenuSelected;
     final path = await showPopupMenuFallbackSheet(
       context,
       menuItems,
       title: widget.items[index].label,
     );
     if (path != null && mounted) {
-      widget.onMenuSelected?.call(index, List.unmodifiable(path));
+      final current = index < widget.items.length
+          ? widget.items[index].menuItems
+          : null;
+      menuCallback(
+        shownItems: menuItems,
+        shownCallback: onMenuSelected,
+        currentItems: current,
+        currentCallback: widget.onMenuSelected,
+      )?.call(index, List.unmodifiable(path));
     }
   }
 

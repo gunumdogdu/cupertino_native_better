@@ -76,6 +76,10 @@ class CupertinoTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelega
   /// The menu each item opens instead of selecting itself (null for a plain
   /// item), encoded by `encodePopupMenuEntries`.
   private var currentMenus: [[String: Any]?] = []
+  /// The version Dart gave `currentMenus`, reported with a choice: a menu
+  /// that is open keeps the entries it opened with, so Dart runs the
+  /// callback that came with them (#259).
+  private var currentMenusVersion: Int?
   /// `CNTabBarItem.semanticLabel` per item ("" for none): the name VoiceOver
   /// reads, which an icon-only tab has no other way to get (#132).
   private var currentSemanticLabels: [String] = []
@@ -172,6 +176,7 @@ class CupertinoTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelega
       self.labelFontWeight = (dict["labelFontWeight"] as? NSNumber)?.intValue
       self.selectedLabelFontWeight = (dict["selectedLabelFontWeight"] as? NSNumber)?.intValue
       self.currentMenus = Self.parseMenus(dict["menus"])
+      self.currentMenusVersion = (dict["menusVersion"] as? NSNumber)?.intValue
       self.readItemOptions(dict)
     }
 
@@ -913,7 +918,9 @@ channel.setMethodCallHandler { [weak self] call, result in
           result(nil)
         } else { result(FlutterError(code: "bad_args", message: "Missing layout", details: nil)) }
       case "setMenus":
-        self.currentMenus = Self.parseMenus((call.arguments as? [String: Any])?["menus"])
+        let args = call.arguments as? [String: Any]
+        self.currentMenus = Self.parseMenus(args?["menus"])
+        self.currentMenusVersion = (args?["version"] as? NSNumber)?.intValue
         self.applyMenus()
         result(nil)
       case "setSelectedIndex":
@@ -1289,9 +1296,10 @@ channel.setMethodCallHandler { [weak self] call, result in
   }
 
   /// Gives each bar the menus of its items, which open from a clear button
-  /// over the item and report `menuSelected` with the item's index and the
-  /// path of the chosen entry.
+  /// over the item and report `menuSelected` with the item's index, the
+  /// path of the chosen entry and the version of the menus it came from.
   private func applyMenus() {
+    let version = currentMenusVersion
     let bars: [(UITabBar?, Int)] = tabBar != nil
       ? [(tabBar, 0)]
       : [(tabBarLeft, 0), (tabBarRight, tabBarLeft?.items?.count ?? 0)]
@@ -1302,7 +1310,9 @@ channel.setMethodCallHandler { [weak self] call, result in
         let index = offset + local
         guard index < currentMenus.count, let dict = currentMenus[index] else { continue }
         let children = PopupMenuBuilder.elements(level: PopupMenuLevel(dict: dict), iconScale: iconScale) { [weak self] path in
-          self?.channel.invokeMethod("menuSelected", arguments: ["index": index, "path": path])
+          var args: [String: Any] = ["index": index, "path": path]
+          if let version { args["version"] = version }
+          self?.channel.invokeMethod("menuSelected", arguments: args)
         }
         menus[local] = UIMenu(title: "", children: children)
       }

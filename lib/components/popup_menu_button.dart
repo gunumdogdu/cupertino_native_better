@@ -16,6 +16,7 @@ import '../utils/cupertino_ui_bridge.dart';
 import '../utils/icon_renderer.dart';
 import '../utils/layout_direction.dart';
 import '../utils/modal_hide_mixin.dart';
+import '../utils/native_menu_callbacks.dart';
 import '../utils/optional_method_call.dart';
 import '../utils/popup_menu_encoder.dart';
 import '../utils/popup_menu_fallback_sheet.dart';
@@ -649,10 +650,12 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
   }
 
   /// Reports a selection at [path] to the callbacks that are set.
-  void _dispatchSelection(List<int> path) {
+  /// Reports a choice to [from]'s callbacks, the current widget's when null.
+  void _dispatchSelection(List<int> path, [CNPopupMenuButton? from]) {
     if (path.isEmpty) return;
-    widget.onSelected?.call(path.first);
-    widget.onPathSelected?.call(List<int>.unmodifiable(path));
+    final target = from ?? widget;
+    target.onSelected?.call(path.first);
+    target.onPathSelected?.call(List<int>.unmodifiable(path));
   }
 
   @override
@@ -1519,15 +1522,29 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
             ? const EdgeInsets.all(4)
             : const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         onPressed: () async {
-          widget.onOpened?.call();
+          // The sheet keeps these entries while it is up, whatever the
+          // button is rebuilt with: a choice runs the callbacks that came
+          // with them (#259).
+          final shown = widget;
+          shown.onOpened?.call();
           final path = await showPopupMenuFallbackSheet(
             context,
-            widget.items,
-            title: widget.buttonLabel,
-            itemFontFamily: widget.itemLabelFontFamily,
+            shown.items,
+            title: shown.buttonLabel,
+            itemFontFamily: shown.itemLabelFontFamily,
           );
           widget.onClosed?.call();
-          if (path != null) _dispatchSelection(path);
+          if (path != null) {
+            _dispatchSelection(
+              path,
+              menuCallback(
+                shownItems: shown.items,
+                shownCallback: shown,
+                currentItems: widget.items,
+                currentCallback: widget,
+              ),
+            );
+          }
         },
         child: widget.isIconButton
             ? (widget.buttonIcon != null

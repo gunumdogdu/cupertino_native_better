@@ -12,6 +12,7 @@ import '../style/tab_bar_search_item.dart' show CNTabBarSearchController;
 import '../utils/cupertino_ui_bridge.dart';
 import '../utils/icon_renderer.dart';
 import '../utils/modal_hide_mixin.dart';
+import '../utils/native_menu_callbacks.dart';
 import '../utils/optional_method_call.dart';
 import '../utils/popup_menu_encoder.dart';
 import '../utils/popup_menu_fallback_sheet.dart';
@@ -1158,7 +1159,18 @@ class _CNToolbarState extends State<CNToolbar> with ModalHideMixin<CNToolbar> {
             .map((n) => n.toInt())
             .toList();
         if (path != null && path.isNotEmpty) {
-          item.onSelected?.call(List<int>.unmodifiable(path));
+          // The fallback sheet passes the menu it showed: a rebuild while
+          // it was up may have changed the entries (#259).
+          final shown = args['shown'];
+          final menu = shown is CNToolbarMenu
+              ? menuCallback(
+                  shownItems: shown.items,
+                  shownCallback: shown,
+                  currentItems: item.items,
+                  currentCallback: item,
+                )
+              : item;
+          menu.onSelected?.call(List<int>.unmodifiable(path));
         }
       case 'onSearchChanged':
         if (item is! CNToolbarSearch) return;
@@ -1398,7 +1410,11 @@ class _CNToolbarFallback extends StatelessWidget {
               title: item.label,
             );
             if (path != null) {
-              onEvent('onMenuSelected', {'id': id, 'path': path});
+              onEvent('onMenuSelected', {
+                'id': id,
+                'path': path,
+                'shown': item,
+              });
             }
           },
           child: hasIcon
