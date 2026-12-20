@@ -107,7 +107,7 @@
 
 ```yaml
 dependencies:
-  cupertino_native_better: ^2.24.2
+  cupertino_native_better: ^2.25.0
 ```
 
 The deployment targets are iOS&nbsp;15.0 and macOS&nbsp;12.0. Liquid Glass needs iOS&nbsp;26 or macOS&nbsp;26. Below iOS&nbsp;26 the widgets fall back to Cupertino widgets; on macOS they stay AppKit controls on every version. See [Platform Fallbacks](#platform-fallbacks).
@@ -1096,6 +1096,41 @@ On iOS the tab's button carries it, one element per tab, and for an item
 with `onPressed` the button over the item that takes its taps. The Flutter fallback sets it as
 the item's `Semantics.identifier`. The macOS bar doesn't use it, as
 `NSSegmentedControl` has no identifier per segment.
+
+#### Where each item is
+
+The iOS 26 bar is a capsule narrower than the widget, so its items aren't
+where an even split of its width puts them. `onItemFrames` gets each item's
+icon frame, in item order and in the bar's own coordinates, to open a popover
+from an item or to point at it in an app tour. The bar can move on the screen
+without laying out again, so put a frame on the screen when it is used:
+
+```dart
+CNTabBar(
+  key: _barKey, // a GlobalKey
+  items: items,
+  currentIndex: _index,
+  onTap: (i) => setState(() => _index = i),
+  onItemFrames: (frames) => _itemFrames = frames,
+)
+
+// Later, to open a popover from the second item:
+final bar = _barKey.currentContext!.findRenderObject()! as RenderBox;
+final frame = _itemFrames![1];
+CNPopover.show(
+  context: context,
+  anchorRect: bar.localToGlobal(frame.topLeft) & frame.size,
+  content: content,
+);
+```
+
+It gets null while the icons can't be told apart one per item. Only the
+native iOS bar without a `searchItem` calls it.
+
+#### Colour images
+
+On iOS a one-colour `imageAsset` takes the bar's tint, as an SF Symbol does.
+A multi-colour one (a flag, a logo, an avatar) is drawn in its own colours.
 
 A bar given a `height` keeps its own, taller height on iOS 26, as a squeezed
 iOS 26 bar puts its labels over its icons. A bar with no labels has nothing
@@ -2228,7 +2263,7 @@ addTearDown(PlatformVersion.reset);
    cupertino_native_plus: ^x.x.x
 
    # After
-   cupertino_native_better: ^2.24.2
+   cupertino_native_better: ^2.25.0
    ```
 
 2. Update imports:

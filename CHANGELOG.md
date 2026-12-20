@@ -1,3 +1,23 @@
+## 2.25.0
+
+> A menu left open while its widget is rebuilt with new entries now runs the callback of the entry chosen, not the newest one (#259). On iOS, a multi-colour image tab bar item keeps its colours, and the new `CNTabBar.onItemFrames` says where each item is (#258).
+
+### Fixed — a menu rebuilt while open ran the newest callback (#259)
+- **The bug.** A page rebuilds while one of its menus is open, with new entries and a new callback: an entry reads "Exclude day" until a timer or a stream changes it to "Include day". A `CNContextMenu`, with or without `showsPreview`, and a `CNTabBarItem.menuItems` menu keep showing the entries they opened with, so the user picked "Exclude day" and the include action ran.
+- **Why.** A choice ran the widget's callback as it was when the choice came back, by then the rebuilt widget's. iOS updates an open button menu in place, so `CNPopupMenuButton`, the `CNGlassButtonGroup` popup and `CNToolbarMenu` showed the new entry and ran the matching action; the context menu and the tab bar's item menus keep theirs.
+- **The fix.** Each menu sent to a native view carries a version, the native view reports the version of the menu a choice came from, and the choice runs the callback that came with that menu, or a newer one given while its entries stayed the same. The plain `CNContextMenu` and the Flutter action sheets of `CNContextMenu`, `CNTabBar`, `CNPopupMenuButton` and `CNToolbarMenu` run the callback they opened with, unless the widget still has the very same `items` list. A `showsPreview` menu whose entries are rebuilt equal is no longer sent again.
+- **Checked.** A repro screen (`PROBE=issue259`) on the iPhone 18 Pro simulator (iOS 27.0), with real touches: each menu was opened while it read "Exclude day" and picked after the page changed it to "Include day". Before the fix, the context menu, the context menu with preview and the tab bar item menu ran "Include day"; now they run "Exclude day". A menu opened after the change shows and runs "Include day". The popup button, the button group and the toolbar menu update in place and run what they show, as before. Dart tests cover the five components, both context menu paths and the versions the native views send; 8 of them fail without the fix.
+
+### Changed — a multi-colour image tab bar item keeps its colours on iOS (#258)
+- `UITabBar` draws an image without a set rendering mode as a template, so a colour image given as a `CNImageAsset` (a flag, a logo, an avatar) showed as a one-colour shape in the tint. A multi-colour image is now drawn in its own colours, as native apps mark such images. A one-colour image still follows the tint, and an image whose rendering mode is already set is left as it is.
+- **Checked.** On the iPhone 18 Pro simulator (iOS 27.0), a colour avatar keeps its colours, selected or not, while a one-colour PNG and SF Symbols still take the tint when selected.
+
+### Added — `CNTabBar.onItemFrames`, where each item is (#258)
+- On iOS 26 and later the bar is a capsule narrower than the widget, so the items aren't where an even split of its width puts them. `onItemFrames` gets each item's icon frame, in item order and in the bar's own coordinates, after each layout of the native bar that moves one: to open a popover from an item, or to point at it in an app tour. The docs show how to put a frame on the screen when it is used. It gets null while the icons can't be told apart one per item. Only the native iOS bar without a search item calls it.
+- **Checked.** A check screen (`PROBE=pr258`) draws outlines where the frames put the items. They sit on the icons, also after the bar slides up 160 pt. As the PR was first written, the frames were screen rects taken when the native bar laid out, and they stayed behind when the bar moved without laying out again; they are now in the bar's coordinates. Dart tests cover the frames and null for missing or malformed ones.
+
+Thanks to @bernd70 for #259, with the cause and a fix to start from, and to @dezwier for #258.
+
 ## 2.24.2
 
 > On Flutter 3.47, a pushed page no longer goes dark after a native view in a rounded clip (a card, a round button) while it slides in or out over a page with native views, or while it shows over one (#256).
