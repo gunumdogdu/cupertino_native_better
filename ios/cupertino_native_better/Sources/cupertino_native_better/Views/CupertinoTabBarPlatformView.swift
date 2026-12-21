@@ -94,6 +94,19 @@ class CupertinoTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelega
   /// The selected item, so a tap on an item with a menu can put it back.
   private var currentIndex: Int = 0
 
+  /// Whether a new bar runs the label workaround: one run loop turn after
+  /// creation it lays the bar out and re-assigns its items, so the background
+  /// and titles render on older iOS. That turn comes before the platform view
+  /// is in a window. On iOS 26 the forced layout then makes the Liquid Glass
+  /// selection slide in from the first item to the selected one when the bar
+  /// reaches the screen (PR #261), with or without titles. The bar renders
+  /// the same without it there, so it only runs before iOS 26; from iOS 26
+  /// every label is laid out once the bar is in a window instead.
+  static var runsCreationLabelWorkaround: Bool {
+    if #available(iOS 26.0, *) { return false }
+    return true
+  }
+
   init(frame: CGRect, viewId: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
     self.channel = FlutterMethodChannel(name: "CupertinoNativeTabBar_\(viewId)", binaryMessenger: messenger)
     self.container = CNTabBarContainer(frame: frame)
@@ -375,14 +388,11 @@ class CupertinoTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelega
       // Capture selectedIndex for restoration after item re-assignment
       let capturedSelectedIndex = selectedIndex
       let capturedLeftEnd = leftEnd
-      let hasTitles = labels.contains { !$0.isEmpty }
       DispatchQueue.main.async { [weak self, weak left, weak right] in
         guard let self = self, let left = left, let right = right else { return }
-        // Without titles there is nothing for this workaround to render, and
-        // on iOS 26 it is visible: it runs before the platform view is in a
-        // window, and the Liquid Glass selection then slides in from the first
-        // item to the selected one on launch. Skip it.
-        guard hasTitles else { return }
+        // See runsCreationLabelWorkaround: skipped where it would make the
+        // Liquid Glass selection slide in on launch.
+        guard Self.runsCreationLabelWorkaround else { return }
         self.container.setNeedsLayout()
         self.container.layoutIfNeeded()
         left.setNeedsLayout()
@@ -463,15 +473,11 @@ class CupertinoTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelega
       // perceives as an animation from 0 to the current index after a
       // modal-close recreate.
       let capturedSelectedIndex = selectedIndex
-      let hasTitles = labels.contains { !$0.isEmpty }
       DispatchQueue.main.async { [weak self, weak bar] in
         guard let self = self, let bar = bar else { return }
-        // Without titles there is nothing for this workaround to render, and
-        // on iOS 26 it is visible: it lays the bar out and re-assigns its
-        // items before the platform view is in a window, and the Liquid Glass
-        // selection then slides in from the first item to the selected one on
-        // launch. Skip it; UIKit lays the bar out once, already on its item.
-        guard hasTitles else { return }
+        // See runsCreationLabelWorkaround: skipped where it would make the
+        // Liquid Glass selection slide in on launch.
+        guard Self.runsCreationLabelWorkaround else { return }
         self.container.setNeedsLayout()
         self.container.layoutIfNeeded()
         bar.setNeedsLayout()
@@ -516,6 +522,11 @@ class CupertinoTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelega
     self.currentIconSizes = sizes.compactMap { $0 }.map { CGFloat(truncating: $0) }
     self.currentIndex = selectedIndex
     applyMenus()
+    if !Self.runsCreationLabelWorkaround {
+      // In place of the creation-time workaround: lay out every label once the
+      // bar is in a window, before its first frame reaches the screen.
+      container.onFirstWindow = { [weak self] in self?.cycleSelection() }
+    }
 channel.setMethodCallHandler { [weak self] call, result in
       guard let self = self else { result(nil); return }
       switch call.method {
@@ -1070,31 +1081,34 @@ channel.setMethodCallHandler { [weak self] call, result in
         // cycle runs in one main-queue block: yielding between items let
         // Core Animation commit each intermediate selection, which showed
         // as the Liquid Glass pill jumping through every tab on launch.
-        DispatchQueue.main.async { [weak self] in
-          guard let self = self else { return }
-          let bars = [self.tabBar, self.tabBarLeft, self.tabBarRight].compactMap { $0 }
-          UIView.performWithoutAnimation {
-            for bar in bars {
-              guard let items = bar.items, !items.isEmpty else { continue }
-              let original = bar.selectedItem
-              // Temporarily remove delegate to prevent callbacks during refresh
-              bar.delegate = nil
-              for item in items {
-                bar.selectedItem = item
-                bar.setNeedsLayout()
-                bar.layoutIfNeeded()
-              }
-              // A split bar may have no selection; the single bar falls back to its first item.
-              bar.selectedItem = original ?? (bar === self.tabBar ? items.first : nil)
-              bar.setNeedsLayout()
-              bar.layoutIfNeeded()
-              bar.delegate = self
-            }
-          }
-        }
+        DispatchQueue.main.async { [weak self] in self?.cycleSelection() }
         result(nil)
       default:
         result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  /// Selects every item in turn and then the selected one again, without
+  /// animation and in one go, so UIKit lays out every label (Issue #6).
+  private func cycleSelection() {
+    let bars = [tabBar, tabBarLeft, tabBarRight].compactMap { $0 }
+    UIView.performWithoutAnimation {
+      for bar in bars {
+        guard let items = bar.items, !items.isEmpty else { continue }
+        let original = bar.selectedItem
+        // Temporarily remove delegate to prevent callbacks during refresh
+        bar.delegate = nil
+        for item in items {
+          bar.selectedItem = item
+          bar.setNeedsLayout()
+          bar.layoutIfNeeded()
+        }
+        // A split bar may have no selection; the single bar falls back to its first item.
+        bar.selectedItem = original ?? (bar === tabBar ? items.first : nil)
+        bar.setNeedsLayout()
+        bar.layoutIfNeeded()
+        bar.delegate = self
       }
     }
   }
@@ -1475,6 +1489,16 @@ final class CNTabBarContainer: UIView {
   }
 
   var iconAreas: [IconArea] = []
+
+  /// Runs once, when the container first gets a window.
+  var onFirstWindow: (() -> Void)?
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    guard window != nil, let run = onFirstWindow else { return }
+    onFirstWindow = nil
+    run()
+  }
 
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
     let hit = super.hitTest(point, with: event)
