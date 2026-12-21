@@ -1,3 +1,15 @@
+## 2.25.1
+
+> On iOS 26, a `CNTabBar` now appears on its selected item, with or without titles, instead of sliding its selection in from the first item at launch and whenever it is created again (#261).
+
+### Fixed — the tab bar's selection slid in from the first item on iOS 26 (#261)
+- **The bug.** A `CNTabBar` whose selected item isn't the first: at launch, or when the bar is created again (after a modal closes, for example), the Liquid Glass selection appeared on the first item and slid to the selected one in about a quarter of a second.
+- **Why.** One run loop turn after creating the bar, an old workaround laid it out and set its items again, so the background and titles render on older iOS. On iOS 26 that turn comes before the bar is in a window, and when the bar reached the screen, UIKit drew the selection moving in from the first item.
+- **The fix.** @IbiliAze's PR skipped the workaround for bars without titles. It now doesn't run on iOS 26 and later for any bar, and runs as before on older iOS. In its place, every label is laid out once the bar is in a window, before its first frame, the way the bar already did 50 ms after creation. A bar with a custom label font no longer moves its items a frame after it appears.
+- **Checked.** A repro screen (`PROBE=pr261`) on the iPhone 17 Pro simulator (iOS 26.2), cold launched by script, with a marker that tells each launch's frames from iOS's snapshot of the previous launch. On 2.25.0 the selection slid from the first item to the third in all 10 launches: icons only, titles, split, split with titles, and a custom label font. With the fix it slid in none of 10, and not when the bar was created again. A 267 pt bar with a 12 pt label font moved its items a frame after appearing in 2 of 3 launches with the workaround only skipped, and in none of 5 with the labels laid out in a window. On the iPhone 18 Pro simulator (iOS 27.0) the selection didn't slide before or after the fix. Settled bars, with titles, badges and custom label fonts, match 2.25.0 to within a pixel.
+
+Thanks to @IbiliAze for #261, with the cause, the fix and a frame-by-frame check.
+
 ## 2.25.0
 
 > A menu left open while its widget is rebuilt with new entries now runs the callback of the entry chosen, not the newest one (#259). On iOS, a multi-colour image tab bar item keeps its colours, and the new `CNTabBar.onItemFrames` says where each item is (#258).
