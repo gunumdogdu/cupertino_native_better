@@ -476,14 +476,14 @@ final class CNDotTabBar: CNLabelFontTabBar {
     }
   }
 
-  /// Every visible icon-sized image in the bar, in the bar's coordinates,
-  /// that reaches at most [reach] points past the bar's edges.
+  /// Every visible icon-sized image in the bar, where it rests, in the bar's
+  /// coordinates, that reaches at most [reach] points past the bar's edges.
   private func iconFrames(reach: CGFloat) -> [CGRect] {
     var icons: [CGRect] = []
     func walk(_ view: UIView) {
       for sub in view.subviews where !sub.isHidden && sub.alpha > 0.01 && !dots.contains(sub) {
         if let image = sub as? UIImageView, image.image != nil {
-          let r = image.convert(image.bounds, to: self)
+          let r = restingFrame(of: image)
           if r.width >= 12, r.width <= 60, r.height >= 12, r.height <= 60,
              bounds.insetBy(dx: -reach, dy: -reach).contains(r) {
             icons.append(r)
@@ -494,6 +494,26 @@ final class CNDotTabBar: CNLabelFontTabBar {
     }
     walk(self)
     return icons
+  }
+
+  /// The frame of [view] in the bar's coordinates, without the transforms of
+  /// the views it is in.
+  ///
+  /// While a finger is on the iOS 26 bar, UIKit scales the selection lens's
+  /// copy of every tab button up and lays the bar out, and lays it out again
+  /// only once the lens has settled, up to a second after the touch (#267).
+  /// Read with the scale, the icons would be larger and further up in the
+  /// meantime, and a dot on one would jump there and back.
+  private func restingFrame(of view: UIView) -> CGRect {
+    var frame = view.bounds
+    var current = view
+    while current !== self, let parent = current.superview {
+      let b = current.bounds, anchor = current.layer.anchorPoint
+      frame = frame.offsetBy(dx: current.center.x - b.width * anchor.x - b.minX,
+                             dy: current.center.y - b.height * anchor.y - b.minY)
+      current = parent
+    }
+    return frame
   }
 
   /// Each item's icon, in item order and in the bar's coordinates: the
