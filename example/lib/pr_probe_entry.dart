@@ -277,6 +277,11 @@
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue263
 //     (#263, an inline date picker in a scroll view; open the month and year
 //     wheels and drag them, "Scroll" should stay at 0)
+//   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue265
+//     (#265 / PR #266, scroll edge effects in a rounded sheet: rounded by a
+//     clip, by cornerRadius, or square)
+//   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue267
+//     (#267, press Search for 0.3 s; the dot on Inbox should not move)
 //
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=gauge
 //     (2.3.0: CNGauge; AUTO=true moves the value every 2.5 s through the
@@ -354,6 +359,8 @@ import 'demos/issue254_push_early_content_test.dart';
 import 'demos/issue256_rounded_clip_push_test.dart';
 import 'demos/issue259_menu_rebuild_test.dart';
 import 'demos/issue263_date_picker_wheels_scroll_test.dart';
+import 'demos/issue265_scroll_edge_corners_test.dart';
+import 'demos/issue267_dot_badge_press_test.dart';
 import 'demos/pr258_tab_bar_frames_test.dart';
 import 'demos/pr261_tab_bar_launch_test.dart';
 import 'demos/issue226_foldable_cold_start_test.dart';
@@ -558,6 +565,10 @@ class _ProbeApp extends StatelessWidget {
     if (_probe == 'issue259') return const Issue259MenuRebuildTestPage();
     if (_probe == 'pr258') return const Pr258TabBarFramesTestPage();
     if (_probe == 'pr261') return const Pr261TabBarLaunchTestPage();
+    if (_probe == 'issue265') {
+      return const Issue265ScrollEdgeCornersTestPage();
+    }
+    if (_probe == 'issue267') return const Issue267DotBadgePressTestPage();
     if (_probe == 'issue263') {
       return const Issue263DatePickerWheelsScrollTestPage();
     }

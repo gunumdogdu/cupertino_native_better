@@ -185,8 +185,22 @@ class CNScrollEdgeEffect extends StatefulWidget {
   /// The radius of the effect's two corners at its [edge], for a sheet or a
   /// card with rounded corners. Defaults to 0, square.
   ///
-  /// The native view rounds itself. A [ClipRRect] around the effect gives the
-  /// same shape, but the engine then puts a mask over the native view.
+  /// The native view rounds itself, to the shape of a [ClipRRect] with this
+  /// radius. A [ClipRRect] around the effect gives the same shape, but the
+  /// engine then puts a mask over the native view, so clip the scrolling
+  /// content only and put the effect outside that clip:
+  ///
+  /// ```dart
+  /// Stack(
+  ///   children: [
+  ///     ClipRRect(
+  ///       borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+  ///       child: ListView(controller: controller, children: rows),
+  ///     ),
+  ///     CNScrollEdgeEffect(cornerRadius: 12, controller: controller),
+  ///   ],
+  /// )
+  /// ```
   final double cornerRadius;
 
   /// The extra height the view takes past [height], so the soft end of the

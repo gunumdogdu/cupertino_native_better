@@ -147,8 +147,11 @@ final class CNScrollEdgeEffectHost: UIView {
       rtBand = (args["rtBand"] as? NSNumber).map { CGFloat($0.doubleValue) }
     }
     // Rounded here, not by a Flutter clip: the engine would put a mask over
-    // the view for one.
+    // the view for one. Circular, as Flutter's rounded corners are: a layer's
+    // default is `.continuous` on iOS 26 and 27, which leaves a line of the
+    // content uncovered along a `ClipRRect`.
     if let r = args["cornerRadius"] as? NSNumber {
+      layer.cornerCurve = .circular
       layer.cornerRadius = CGFloat(r.doubleValue)
       layer.maskedCorners = bottom
         ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
