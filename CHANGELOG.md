@@ -1,3 +1,20 @@
+## 2.26.0
+
+> The dot of a `CNTabBarItem.dotBadge` item stays in its place while a tab is pressed (#267), and `CNScrollEdgeEffect` can round its own corners, for a sheet with rounded corners (#265).
+
+### Fixed — a tab bar item's dot moved while another tab was pressed (#267)
+- **The bug.** On the iOS 26 tab bar, pressing a tab for about 0.3 s moved the dots of the other items up and out by 3.6 pt, and they came back about a second later.
+- **Why.** While a finger is on the bar, UIKit enlarges the copy of the items that shows through its glass by 16% and lays the bar out. The dot was placed from the enlarged icon, and nothing placed it again until the glass had settled: 1.1 s later on iOS 26, about 0.25 s on iOS 27.
+- **The fix.** The dot is placed from where the icon rests, without that enlargement. `CNTabBar.onItemFrames` and the bar's touch areas read the same frames, so a press no longer changes them either.
+- **Checked.** A repro screen (`PROBE=issue267`) with real presses, following the dot in a recording. Before the fix it was off its place in 190 of 206 frames on the iPhone 17 Pro simulator (iOS 26.2), 46 of 240 on the iPhone 18 Pro (iOS 27.0) and 100 of 353 on the iPhone Duo (iOS 27.1). With the fix it stays in its place on all three, through presses, taps and a drag along the bar, and right to left. Resting dots are in the same pixels as in 2.25.2: on one item or all, split, right to left and in landscape.
+
+### Added — `CNScrollEdgeEffect.cornerRadius`, for a sheet with rounded corners (#265)
+- The corners of an effect in a rounded sheet had to come from a Flutter clip, and the engine puts a mask over a native view whose corners a clip cuts. @Ashhad08 saw scrolling in such a sheet jerk on a 120 Hz iPhone, and not without the clip's rounded corners. With `cornerRadius` the native view rounds its own two corners at its `edge`, so only the scrolling content needs a clip. The default is 0, square, as before. From @Ashhad08's PR #266.
+- The corners are circular, as a `ClipRRect`'s are. A native layer's own default on iOS 26 and 27 is a different curve, which left a thin line of the content uncovered along the corner.
+- **Checked.** A repro screen (`PROBE=issue265`) on the iPhone 17 Pro simulator (iOS 26.2) and the iPhone 18 Pro simulator (iOS 27.0), with a 24 pt radius: at the top and the bottom edge, soft and hard, `cornerRadius` looks the same as a `ClipRRect` around the effect, pixel for pixel, and a radius changed while the effect is on screen applies. The engine's mask is there with the clip and gone with `cornerRadius`. The smoother scrolling needs a 120 Hz device and wasn't measured here.
+
+Thanks to @maxim-velich-gismart for #267, with an exact description and an example, and to @Ashhad08 for #265 and #266.
+
 ## 2.25.2
 
 > The month and year wheels of an inline `CNDatePicker` can be turned inside a scroll view (#263), and its calendar no longer comes out too short on some launches.

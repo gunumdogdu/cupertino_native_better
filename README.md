@@ -107,7 +107,7 @@
 
 ```yaml
 dependencies:
-  cupertino_native_better: ^2.25.2
+  cupertino_native_better: ^2.26.0
 ```
 
 The deployment targets are iOS&nbsp;15.0 and macOS&nbsp;12.0. Liquid Glass needs iOS&nbsp;26 or macOS&nbsp;26. Below iOS&nbsp;26 the widgets fall back to Cupertino widgets; on macOS they stay AppKit controls on every version. See [Platform Fallbacks](#platform-fallbacks).
@@ -857,7 +857,7 @@ CNScrollEdgeEffect(
 )
 ```
 
-In a sheet or a card with rounded corners, `cornerRadius` rounds the effect's two corners at its edge. The native view rounds itself; a `ClipRRect` around the effect looks the same, but Flutter then masks the native view.
+In a sheet or a card with rounded corners, `cornerRadius` rounds the effect's two corners at its edge. The native view rounds itself, to the shape of a `ClipRRect` with that radius. A `ClipRRect` around the effect looks the same, but Flutter then masks the native view, so clip the scrolling content only and put the effect outside that clip.
 
 `CNTabScaffold(bottomScrollEdgeEffect: true)` puts it behind the tab bar. It draws nothing before iOS&nbsp;26, on macOS and on other platforms.
 
@@ -2265,7 +2265,7 @@ addTearDown(PlatformVersion.reset);
    cupertino_native_plus: ^x.x.x
 
    # After
-   cupertino_native_better: ^2.25.2
+   cupertino_native_better: ^2.26.0
    ```
 
 2. Update imports:
