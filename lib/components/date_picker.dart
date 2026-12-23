@@ -57,6 +57,10 @@ enum CNDatePickerStyle {
   /// height follows that width (354 points at 362 wide on iOS 27). Below
   /// iOS 26 this is a [CupertinoDatePicker], as Flutter has no Cupertino
   /// calendar.
+  ///
+  /// In a scroll view, a vertical drag on the month and year wheels (shown by
+  /// a tap on the month above the days) turns them; from anywhere else on the
+  /// calendar it scrolls the page.
   inline,
 
   /// Spinning wheels, 216 points tall.
@@ -190,6 +194,19 @@ class CNDatePicker extends StatefulWidget {
 /// The part of a value a fallback pill shows and edits.
 enum _PillPart { date, time }
 
+/// Takes the vertical drags that start on a wheel of the native picker, and
+/// leaves the others to the page around it.
+class _WheelDragGestureRecognizer extends VerticalDragGestureRecognizer {
+  _WheelDragGestureRecognizer(this.isTouchOnWheel);
+
+  /// Whether the touch that is about to start landed on a wheel.
+  final ValueGetter<bool> isTouchOnWheel;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      isTouchOnWheel() && super.isPointerAllowed(event);
+}
+
 class _CNDatePickerState extends State<CNDatePicker>
     with ModalHideMixin<CNDatePicker> {
   @override
@@ -215,6 +232,17 @@ class _CNDatePickerState extends State<CNDatePicker>
 
   /// The size the native view reported for itself, or null before it has.
   Size? _nativeSize;
+
+  /// How many sizes the native view has reported by itself.
+  int _sizeReports = 0;
+
+  /// Whether the last touch on an inline picker landed on one of its month
+  /// and year wheels, as the native view reported it.
+  ///
+  /// UIKit looks up the view under a touch before it delivers the touch, and
+  /// the engine keeps the order of messages and touches, so this is up to
+  /// date when a gesture recognizer sees the touch's [PointerDownEvent].
+  bool _touchOnWheel = false;
 
   /// Bumped to rebuild the fallback [CupertinoDatePicker], which reads its
   /// initial value only once, when [CNDatePicker.value] changes from outside.
@@ -338,16 +366,23 @@ class _CNDatePickerState extends State<CNDatePicker>
 
     // Which drags reach the native picker: the wheels spin vertically, the
     // inline calendar pages sideways, and the compact pill only needs taps.
+    // The inline calendar also has wheels, for the month and year, while its
+    // header is open; a vertical drag reaches them only when it starts on
+    // one, so the page still scrolls from the rest of the calendar (#263).
     final gestures = <Factory<OneSequenceGestureRecognizer>>{
       Factory<TapGestureRecognizer>(() => TapGestureRecognizer()),
       if (style == CNDatePickerStyle.wheels)
         Factory<VerticalDragGestureRecognizer>(
           () => VerticalDragGestureRecognizer(),
         ),
-      if (style == CNDatePickerStyle.inline)
+      if (style == CNDatePickerStyle.inline) ...[
         Factory<HorizontalDragGestureRecognizer>(
           () => HorizontalDragGestureRecognizer(),
         ),
+        Factory<_WheelDragGestureRecognizer>(
+          () => _WheelDragGestureRecognizer(() => _touchOnWheel),
+        ),
+      ],
     };
 
     if (defaultTargetPlatform == TargetPlatform.iOS) {
@@ -442,6 +477,7 @@ class _CNDatePickerState extends State<CNDatePicker>
   void _onPlatformViewCreated(int id) {
     final channel = MethodChannel('CupertinoNativeDatePicker_$id');
     _channel = channel;
+    _touchOnWheel = false;
     resetModalInteraction();
     channel.setMethodCallHandler(_onMethodCall);
     _cacheCurrentProps();
@@ -463,16 +499,28 @@ class _CNDatePickerState extends State<CNDatePicker>
         _lastUtc = value.isUtc;
         widget.onChanged(value);
       case 'sizeChanged':
+        _sizeReports++;
         _applyNativeSize(args);
+      case 'touchOnWheelChanged':
+        // Read by the gesture recognizer; nothing to rebuild.
+        _touchOnWheel = args?['onWheel'] == true;
     }
     return null;
   }
 
+  /// Asks the native view for its size.
+  ///
+  /// The engine queues a reply behind the messages the native view sends
+  /// after it, so a size reported while the reply was on its way is the newer
+  /// one, and is kept.
   Future<void> _requestIntrinsicSize() async {
     final channel = _channel;
     if (channel == null) return;
+    final reports = _sizeReports;
     try {
-      _applyNativeSize(await channel.invokeMethod<Map>('getIntrinsicSize'));
+      final size = await channel.invokeMethod<Map>('getIntrinsicSize');
+      if (reports != _sizeReports || !identical(channel, _channel)) return;
+      _applyNativeSize(size);
     } catch (_) {
       // The native view is gone; a new one reports its own size.
     }

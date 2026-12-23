@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -133,6 +135,7 @@ void main() {
       TargetPlatform platform, {
       String? refuse,
       Map<String, double>? reportedSize,
+      Completer<void>? replyHold,
     }) async {
       calls = <MethodCall>[];
       debugDefaultTargetPlatformOverride = platform;
@@ -149,6 +152,7 @@ void main() {
           (call) async {
             calls.add(call);
             if (call.method == 'getIntrinsicSize') {
+              await replyHold?.future;
               return reportedSize ?? {'width': 117.0, 'height': 24.0};
             }
             return null;
@@ -314,6 +318,23 @@ void main() {
           'width': 150.0,
           'height': 24.0,
         });
+        expect(tester.getSize(find.byType(AppKitView)).width, 150);
+        await finish(tester);
+      },
+      skip: !PlatformVersion.shouldUseNativeControls,
+    );
+
+    testWidgets(
+      'a late size reply does not undo a newer reported size',
+      (tester) async {
+        final replyHold = Completer<void>();
+        await pumpNative(tester, TargetPlatform.macOS, replyHold: replyHold);
+        await fromNative(tester, 'sizeChanged', {
+          'width': 150.0,
+          'height': 24.0,
+        });
+        replyHold.complete();
+        await tester.pumpAndSettle();
         expect(tester.getSize(find.byType(AppKitView)).width, 150);
         await finish(tester);
       },

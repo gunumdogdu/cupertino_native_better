@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -364,6 +366,8 @@ void main() {
     final ids = <int>[];
     final calls = <MethodCall>[];
     var intrinsic = <String, double>{'width': 120.0, 'height': 34.0};
+    // Holds back the reply to `getIntrinsicSize` until completed.
+    Completer<void>? replyHold;
 
     void mockNative(WidgetTester tester) {
       final messenger = tester.binding.defaultBinaryMessenger;
@@ -388,7 +392,11 @@ void main() {
           MethodChannel('$_channelPrefix$id'),
           (call) async {
             calls.add(call);
-            if (call.method == 'getIntrinsicSize') return intrinsic;
+            if (call.method == 'getIntrinsicSize') {
+              final size = intrinsic;
+              await replyHold?.future;
+              return size;
+            }
             return null;
           },
         );
@@ -426,6 +434,7 @@ void main() {
       ids.clear();
       calls.clear();
       intrinsic = {'width': 120.0, 'height': 34.0};
+      replyHold = null;
     });
 
     nativeTest('creation params carry the value as an instant', (tester) async {
@@ -645,6 +654,33 @@ void main() {
       expect(tester.getSize(find.byType(UiKitView)), const Size(380, 384));
     });
 
+    nativeTest('a late size reply does not undo a newer reported size', (
+      tester,
+    ) async {
+      // Measured before the calendar had its width, and overtaken by the
+      // report of its real height.
+      mockNative(tester);
+      intrinsic = {'width': 320.0, 'height': 324.0};
+      replyHold = Completer<void>();
+      await tester.pumpWidget(
+        _Host(
+          build: (s) => CNDatePicker(
+            value: s.value,
+            style: CNDatePickerStyle.inline,
+            onChanged: s.set,
+          ),
+        ),
+      );
+      await tester.pump();
+      await fromNative(tester, 'sizeChanged', {
+        'width': 391.0,
+        'height': 374.0,
+      });
+      replyHold!.complete();
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(UiKitView)).height, 374);
+    });
+
     nativeTest('wheels in a Row take the width the native view reports', (
       tester,
     ) async {
@@ -746,6 +782,106 @@ void main() {
         'minuteInterval': 10,
       });
       expect(sent('setStyle').single.arguments, {'tint': 0xFF34C759});
+    });
+
+    group('in a scroll view (#263)', () {
+      late List<String> gestures;
+      late ScrollController scroll;
+
+      Future<void> pumpInList(
+        WidgetTester tester, {
+        CNDatePickerStyle style = CNDatePickerStyle.inline,
+      }) async {
+        gestures = [];
+        scroll = ScrollController();
+        addTearDown(scroll.dispose);
+        intrinsic = {'width': 320.0, 'height': 354.0};
+        mockNative(tester);
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+          call,
+        ) async {
+          if (call.method == 'create') {
+            ids.add((call.arguments as Map)['id'] as int);
+          } else if (call.method.endsWith('Gesture')) {
+            gestures.add(call.method);
+          }
+          return null;
+        });
+        await tester.pumpWidget(
+          _Host(
+            build: (s) => SingleChildScrollView(
+              controller: scroll,
+              child: Column(
+                children: [
+                  CNDatePicker(value: s.value, style: style, onChanged: s.set),
+                  const SizedBox(height: 2000),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> drag(WidgetTester tester, Offset by) async {
+        await tester.drag(find.byType(CNDatePicker), by);
+        await tester.pumpAndSettle();
+      }
+
+      nativeTest('a drag on a month or year wheel turns the wheel', (
+        tester,
+      ) async {
+        await pumpInList(tester);
+        await fromNative(tester, 'touchOnWheelChanged', {'onWheel': true});
+        await drag(tester, const Offset(0, -150));
+        expect(gestures, ['acceptGesture']);
+        expect(scroll.offset, 0);
+      });
+
+      nativeTest('a vertical drag on the days scrolls the page', (
+        tester,
+      ) async {
+        await pumpInList(tester);
+        await drag(tester, const Offset(0, -150));
+        expect(gestures, ['rejectGesture']);
+        expect(scroll.offset, greaterThan(100));
+
+        // Also after a wheel was dragged: each touch is judged on its own.
+        scroll.jumpTo(0);
+        await tester.pump();
+        gestures.clear();
+        await fromNative(tester, 'touchOnWheelChanged', {'onWheel': true});
+        await drag(tester, const Offset(0, -150));
+        await fromNative(tester, 'touchOnWheelChanged', {'onWheel': false});
+        await drag(tester, const Offset(0, -150));
+        expect(gestures, ['acceptGesture', 'rejectGesture']);
+        expect(scroll.offset, greaterThan(100));
+      });
+
+      nativeTest('a sideways drag still turns the calendar page', (
+        tester,
+      ) async {
+        await pumpInList(tester);
+        await drag(tester, const Offset(-150, 0));
+        expect(gestures, ['acceptGesture']);
+        expect(scroll.offset, 0);
+      });
+
+      nativeTest('wheels take every vertical drag; a pill takes none', (
+        tester,
+      ) async {
+        await pumpInList(tester, style: CNDatePickerStyle.wheels);
+        await drag(tester, const Offset(0, -150));
+        expect(gestures, ['acceptGesture']);
+        expect(scroll.offset, 0);
+
+        await tester.pumpWidget(const SizedBox());
+        await pumpInList(tester, style: CNDatePickerStyle.compact);
+        await drag(tester, const Offset(0, -150));
+        expect(gestures, ['rejectGesture']);
+        expect(scroll.offset, greaterThan(100));
+      });
     });
 
     nativeTest('a theme change sends setBrightness once', (tester) async {

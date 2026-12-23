@@ -222,6 +222,9 @@ class _CNPopUpButtonState<T> extends State<CNPopUpButton<T>>
   MethodChannel? _channel;
   Size? _nativeSize;
 
+  /// How many sizes the native view has reported by itself.
+  int _sizeReports = 0;
+
   /// What the native view shows, as last sent (or as created).
   String? _lastItemsSignature;
   List<int>? _lastPath;
@@ -497,16 +500,25 @@ class _CNPopUpButtonState<T> extends State<CNPopUpButton<T>>
         });
         WidgetsBinding.instance.scheduleFrame();
       case 'sizeChanged':
+        _sizeReports++;
         _applyNativeSize(args);
     }
     return null;
   }
 
+  /// Asks the native view for its size.
+  ///
+  /// The engine queues a reply behind the messages the native view sends
+  /// after it, so a size reported while the reply was on its way is the newer
+  /// one, and is kept.
   Future<void> _requestIntrinsicSize() async {
     final channel = _channel;
     if (channel == null) return;
+    final reports = _sizeReports;
     try {
-      _applyNativeSize(await channel.invokeMethod<Map>('getIntrinsicSize'));
+      final size = await channel.invokeMethod<Map>('getIntrinsicSize');
+      if (reports != _sizeReports || !identical(channel, _channel)) return;
+      _applyNativeSize(size);
     } catch (_) {
       // The view is gone; a new one reports its own size.
     }

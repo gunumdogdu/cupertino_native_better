@@ -110,7 +110,9 @@ class CupertinoDatePickerNSView: NSView {
       switch call.method {
       case "getIntrinsicSize":
         let size = self.measure()
-        self.lastReportedSize = size
+        // Dart drops this answer if a size was reported while it was on its
+        // way, so the next report goes out whatever it is.
+        self.lastReportedSize = .zero
         result(["width": Double(size.width), "height": Double(size.height)])
       case "setValue":
         if let ms = (args?["value"] as? NSNumber)?.doubleValue {

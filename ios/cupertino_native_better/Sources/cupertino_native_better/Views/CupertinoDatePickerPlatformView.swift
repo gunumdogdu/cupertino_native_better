@@ -18,8 +18,17 @@ import UIKit
 /// layout never finished, and the app froze with the popup half closed. So
 /// this view adds no safe area to its margins and reports none, like
 /// `CNNoSafeAreaView`, and the picker adds none to its own margins either.
+///
+/// It also says what each touch lands on (#263). Flutter decides who gets a
+/// drag, the picker or the page around it, and it cannot see that the inline
+/// calendar has month and year wheels open. UIKit calls `hitTest` before it
+/// delivers a touch, so the answer reaches Dart ahead of the touch itself.
 class CNDatePickerContainerView: UIView {
   var onLayout: (() -> Void)?
+  /// Called when a touch lands on a wheel after one that did not, and the
+  /// other way round.
+  var onTouchOnWheelChanged: ((Bool) -> Void)?
+  private var touchOnWheel = false
 
   override init(frame: CGRect) {
     super.init(frame: frame)
@@ -36,6 +45,25 @@ class CNDatePickerContainerView: UIView {
   override func layoutSubviews() {
     super.layoutSubviews()
     onLayout?()
+  }
+
+  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    let hit = super.hitTest(point, with: event)
+    let onWheel = isInWheel(hit)
+    if onWheel != touchOnWheel {
+      touchOnWheel = onWheel
+      onTouchOnWheelChanged?(onWheel)
+    }
+    return hit
+  }
+
+  private func isInWheel(_ hit: UIView?) -> Bool {
+    var view = hit
+    while let current = view, current !== self {
+      if current is UIPickerView { return true }
+      view = current.superview
+    }
+    return false
   }
 }
 
@@ -140,6 +168,11 @@ class CupertinoDatePickerPlatformView: NSObject, FlutterPlatformView {
     picker.addTarget(self, action: #selector(onValueChanged(_:)), for: .valueChanged)
     picker.addTarget(self, action: #selector(onEditingDidBegin(_:)), for: .editingDidBegin)
     container.onLayout = { [weak self] in self?.reportSizeIfChanged() }
+    if pickerStyle == "inline" {
+      container.onTouchOnWheelChanged = { [weak self] onWheel in
+        self?.channel.invokeMethod("touchOnWheelChanged", arguments: ["onWheel": onWheel])
+      }
+    }
 
     channel.setMethodCallHandler { [weak self] call, result in
       guard let self = self else { result(nil); return }
@@ -147,7 +180,9 @@ class CupertinoDatePickerPlatformView: NSObject, FlutterPlatformView {
       switch call.method {
       case "getIntrinsicSize":
         let size = self.measure()
-        self.lastReportedSize = size
+        // Dart drops this answer if a size was reported while it was on its
+        // way, so the next report goes out whatever it is.
+        self.lastReportedSize = .zero
         result(["width": Double(size.width), "height": Double(size.height)])
       case "setValue":
         if let ms = (args?["value"] as? NSNumber)?.doubleValue {

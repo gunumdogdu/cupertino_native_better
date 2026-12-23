@@ -274,6 +274,9 @@
 //     --dart-define=START=2
 //     (PR #261, a tab bar that should appear on its item with no selection
 //     slide; TITLES=on, SPLIT=on, RECREATE=on, also from pr261.env in the app bundle)
+//   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue263
+//     (#263, an inline date picker in a scroll view; open the month and year
+//     wheels and drag them, "Scroll" should stay at 0)
 //
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=gauge
 //     (2.3.0: CNGauge; AUTO=true moves the value every 2.5 s through the
@@ -350,6 +353,7 @@ import 'demos/issue251_252_custom_icon_size_test.dart';
 import 'demos/issue254_push_early_content_test.dart';
 import 'demos/issue256_rounded_clip_push_test.dart';
 import 'demos/issue259_menu_rebuild_test.dart';
+import 'demos/issue263_date_picker_wheels_scroll_test.dart';
 import 'demos/pr258_tab_bar_frames_test.dart';
 import 'demos/pr261_tab_bar_launch_test.dart';
 import 'demos/issue226_foldable_cold_start_test.dart';
@@ -554,6 +558,9 @@ class _ProbeApp extends StatelessWidget {
     if (_probe == 'issue259') return const Issue259MenuRebuildTestPage();
     if (_probe == 'pr258') return const Pr258TabBarFramesTestPage();
     if (_probe == 'pr261') return const Pr261TabBarLaunchTestPage();
+    if (_probe == 'issue263') {
+      return const Issue263DatePickerWheelsScrollTestPage();
+    }
     if (_probe == 'issue251') {
       return const Issue251CustomIconSizeTestPage(
         initialEmBox: bool.fromEnvironment('EMBOX'),

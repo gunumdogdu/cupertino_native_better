@@ -84,7 +84,9 @@ final class CupertinoPopUpButtonPlatformView: NSObject, FlutterPlatformView {
     switch call.method {
     case "getIntrinsicSize":
       let size = preferredSize()
-      lastReportedSize = size
+      // Dart drops this answer if a size was reported while it was on its
+      // way, so the next report goes out whatever it is.
+      lastReportedSize = .zero
       result(["width": Double(size.width), "height": Double(size.height)])
     case "setItems":
       level = args?["items"] as? [String: Any] ?? [:]
