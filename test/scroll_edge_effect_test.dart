@@ -120,6 +120,35 @@ void main() {
   );
 
   testWidgets(
+    'cornerRadius: square by default, sent at creation and on a change only',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      listen(tester);
+      Widget effect(double? radius) => CupertinoApp(
+        home: radius == null
+            ? const CNScrollEdgeEffect(height: 58)
+            : CNScrollEdgeEffect(height: 58, cornerRadius: radius),
+      );
+      await tester.pumpWidget(effect(null));
+      await tester.pump();
+      expect(creationParams()['cornerRadius'], 0.0);
+      calls.clear();
+
+      await tester.pumpWidget(effect(12));
+      await tester.pump();
+      expect(updates().single['cornerRadius'], 12.0);
+      expect(calls.where((c) => c.method == 'create'), isEmpty);
+      calls.clear();
+
+      await tester.pumpWidget(effect(12));
+      await tester.pump();
+      expect(updates(), isEmpty);
+      await tearDownView(tester);
+    },
+    skip: skip || !PlatformVersion.shouldUseNativeGlass,
+  );
+
+  testWidgets(
     'mirrors how far the content is under the edge',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;

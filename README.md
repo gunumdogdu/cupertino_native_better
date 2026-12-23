@@ -857,6 +857,8 @@ CNScrollEdgeEffect(
 )
 ```
 
+In a sheet or a card with rounded corners, `cornerRadius` rounds the effect's two corners at its edge. The native view rounds itself; a `ClipRRect` around the effect looks the same, but Flutter then masks the native view.
+
 `CNTabScaffold(bottomScrollEdgeEffect: true)` puts it behind the tab bar. It draws nothing before iOS&nbsp;26, on macOS and on other platforms.
 
 ### iPhone Duo

@@ -89,7 +89,9 @@ class CNScrollEdgeEffect extends StatefulWidget {
     this.brightness,
     this.backgroundColor,
     this.onAppearanceChanged,
+    this.cornerRadius = 0,
   }) : assert(height == null || height >= 0),
+       assert(cornerRadius >= 0),
        assert(
          reduceTransparencyHeight == null || reduceTransparencyHeight >= 0,
        ),
@@ -180,6 +182,13 @@ class CNScrollEdgeEffect extends StatefulWidget {
   /// callback isn't called where the effect isn't drawn.
   final ValueChanged<Brightness>? onAppearanceChanged;
 
+  /// The radius of the effect's two corners at its [edge], for a sheet or a
+  /// card with rounded corners. Defaults to 0, square.
+  ///
+  /// The native view rounds itself. A [ClipRRect] around the effect gives the
+  /// same shape, but the engine then puts a mask over the native view.
+  final double cornerRadius;
+
   /// The extra height the view takes past [height], so the soft end of the
   /// effect isn't cut off.
   static const double _tail = 48;
@@ -201,6 +210,7 @@ class _CNScrollEdgeEffectState extends State<CNScrollEdgeEffect> {
   double? _lastRtBand;
   bool? _lastDark;
   int? _lastColor;
+  double? _lastCornerRadius;
   Brightness? _lastAppearance;
 
   @override
@@ -325,6 +335,7 @@ class _CNScrollEdgeEffectState extends State<CNScrollEdgeEffect> {
     'isDark': _isDark,
     'color': _color(context),
     'underneath': _underneath,
+    'cornerRadius': widget.cornerRadius,
   };
 
   void _syncIfNeeded(BuildContext context) {
@@ -335,11 +346,13 @@ class _CNScrollEdgeEffectState extends State<CNScrollEdgeEffect> {
     final dark = _isDark;
     final style = widget.style.name;
     final color = _color(context);
+    final cornerRadius = widget.cornerRadius;
     if (band == _lastBand &&
         rtBand == _lastRtBand &&
         dark == _lastDark &&
         style == _lastStyle &&
-        color == _lastColor) {
+        color == _lastColor &&
+        cornerRadius == _lastCornerRadius) {
       return;
     }
     _lastBand = band;
@@ -347,12 +360,14 @@ class _CNScrollEdgeEffectState extends State<CNScrollEdgeEffect> {
     _lastDark = dark;
     _lastStyle = style;
     _lastColor = color;
+    _lastCornerRadius = cornerRadius;
     channel.invokeMethod<void>('update', {
       'band': band,
       'rtBand': rtBand,
       'isDark': dark,
       'style': style,
       'color': color,
+      'cornerRadius': cornerRadius,
     });
   }
 
@@ -366,6 +381,7 @@ class _CNScrollEdgeEffectState extends State<CNScrollEdgeEffect> {
     _lastDark = _isDark;
     _lastStyle = widget.style.name;
     _lastColor = _color(context);
+    _lastCornerRadius = widget.cornerRadius;
     // The native view starts in this appearance and reports only switches.
     // Report it once here, so content that followed an earlier effect (one
     // removed while dark, say) matches this one.

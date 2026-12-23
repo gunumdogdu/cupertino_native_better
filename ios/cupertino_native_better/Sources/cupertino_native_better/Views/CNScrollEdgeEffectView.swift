@@ -146,6 +146,15 @@ final class CNScrollEdgeEffectHost: UIView {
     if args.keys.contains("rtBand") {
       rtBand = (args["rtBand"] as? NSNumber).map { CGFloat($0.doubleValue) }
     }
+    // Rounded here, not by a Flutter clip: the engine would put a mask over
+    // the view for one.
+    if let r = args["cornerRadius"] as? NSNumber {
+      layer.cornerRadius = CGFloat(r.doubleValue)
+      layer.maskedCorners = bottom
+        ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+        : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+      clipsToBounds = r.doubleValue > 0
+    }
     if args.keys.contains("underneath") {
       underneath = (args["underneath"] as? NSNumber).map { CGFloat($0.doubleValue) }
     }
