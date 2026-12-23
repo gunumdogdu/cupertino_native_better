@@ -1,3 +1,21 @@
+## 2.25.2
+
+> The month and year wheels of an inline `CNDatePicker` can be turned inside a scroll view (#263), and its calendar no longer comes out too short on some launches.
+
+### Fixed — an inline date picker's month and year wheels didn't turn in a scroll view (#263)
+- **The bug.** An inline `CNDatePicker` in a `SingleChildScrollView` or a `ListView`: a tap on the month above the days shows the month and year wheels, but a drag on them scrolled the page and the wheels stayed where they were. Sideways drags and day taps worked.
+- **Why.** Flutter decides whether a drag goes to a native view or to the page around it. The inline picker asked for taps and sideways drags only, because the page should scroll from a calendar, and Flutter couldn't see that the calendar was showing wheels.
+- **The fix.** The native view tells Dart whether a touch landed on a wheel, before the touch itself arrives, and the picker takes a vertical drag only if it starts on one. From the days, the header and the space around the wheels, a vertical drag still scrolls the page.
+- **Checked.** A repro screen (`PROBE=issue263`) with real touches, on the iPhone 18 Pro simulator (iOS 27.0) and the iPhone 17 Pro simulator (iOS 26.2), with Flutter 3.44, and on iOS 26.2 with Flutter 3.50. Before the fix, a drag on either wheel scrolled the page by 250 to 300 pt and the value didn't change. Now both wheels turn, `onChanged` gets the new month and year, and the page stays put. It scrolls from the days and from above, below and beside the wheels, also right after a wheel was turned, and a sideways drag still turns the calendar's page.
+
+### Fixed — an inline calendar was too short on some launches
+- **The bug.** Now and then an inline `CNDatePicker` was about 50 pt too short, and what follows it was drawn over the last week.
+- **Why.** Dart asks the native view for its size when it is created, and the native view also reports its size when it changes. The answer can be measured before the calendar has its width (324 pt tall instead of 375 pt), and the engine can deliver it after a newer report. It then replaced the right size. `CNPopUpButton` and `CNGauge` ask for their size the same way.
+- **The fix.** In all three, on iOS and macOS, an answer that arrives after a newer report is ignored.
+- **Checked.** On the iPhone 18 Pro simulator (iOS 27.0), the answer came last in 2 of 38 cold launches before the fix and the calendar kept 324 pt. With the fix it came last in 1 of 38 and the calendar kept its 375 pt. Dart tests cover the three widgets, and each fails without the fix.
+
+Thanks to @lthurr for #263, with an example that showed it right away.
+
 ## 2.25.1
 
 > On iOS 26, a `CNTabBar` now appears on its selected item, with or without titles, instead of sliding its selection in from the first item at launch and whenever it is created again (#261).
