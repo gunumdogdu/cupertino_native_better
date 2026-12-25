@@ -282,6 +282,9 @@
 //     clip, by cornerRadius, or square)
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue267
 //     (#267, press Search for 0.3 s; the dot on Inbox should not move)
+//   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=issue269
+//     (#269, read the accessibility tree after Tab 2 and Tab 1: the page's
+//     elements should be there; EXTRA=true adds a drawer and a dialog)
 //
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=gauge
 //     (2.3.0: CNGauge; AUTO=true moves the value every 2.5 s through the
@@ -361,6 +364,7 @@ import 'demos/issue259_menu_rebuild_test.dart';
 import 'demos/issue263_date_picker_wheels_scroll_test.dart';
 import 'demos/issue265_scroll_edge_corners_test.dart';
 import 'demos/issue267_dot_badge_press_test.dart';
+import 'demos/issue269_accessibility_tree_test.dart';
 import 'demos/pr258_tab_bar_frames_test.dart';
 import 'demos/pr261_tab_bar_launch_test.dart';
 import 'demos/issue226_foldable_cold_start_test.dart';
@@ -569,6 +573,9 @@ class _ProbeApp extends StatelessWidget {
       return const Issue265ScrollEdgeCornersTestPage();
     }
     if (_probe == 'issue267') return const Issue267DotBadgePressTestPage();
+    if (_probe == 'issue269') {
+      return const Issue269AccessibilityTreeTestPage();
+    }
     if (_probe == 'issue263') {
       return const Issue263DatePickerWheelsScrollTestPage();
     }

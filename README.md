@@ -107,7 +107,7 @@
 
 ```yaml
 dependencies:
-  cupertino_native_better: ^2.26.0
+  cupertino_native_better: ^2.26.1
 ```
 
 The deployment targets are iOS&nbsp;15.0 and macOS&nbsp;12.0. Liquid Glass needs iOS&nbsp;26 or macOS&nbsp;26. Below iOS&nbsp;26 the widgets fall back to Cupertino widgets; on macOS they stay AppKit controls on every version. See [Platform Fallbacks](#platform-fallbacks).
@@ -1599,6 +1599,8 @@ ValueListenableBuilder<bool>(
 
 > **Known Flutter limitation ([flutter/flutter#194389](https://github.com/flutter/flutter/issues/194389)):** VoiceOver *touch exploration* — moving a finger over the screen to find an element — does not reach a native control that shares its area with a scrolling Flutter list, because Flutter's accessibility hit test returns the list first. That covers controls placed inside a `ListView`, and a `CNTabBar` or `CNTabScaffold` bar floating over scrolling content. `CNTabBarNative` is not affected: its tab bar is a real `UITabBarController` outside Flutter's view. Where touch exploration of the tab bar matters, prefer `CNTabBarNative`.
 
+> **Use Flutter 3.50.3 or later for iOS apps ([flutter/flutter#194541](https://github.com/flutter/flutter/issues/194541)):** in earlier versions, hiding a page and showing it again can leave the app without any accessibility elements until it restarts, for VoiceOver and for UI tests, when a widget on the page draws in an overlay. The widgets of this package avoid it since 2.26.1 (#269); Flutter's own `Slider`, for example, doesn't.
+
 ### Icon Support
 
 All widgets support three icon types with unified priority:
@@ -2265,7 +2267,7 @@ addTearDown(PlatformVersion.reset);
    cupertino_native_plus: ^x.x.x
 
    # After
-   cupertino_native_better: ^2.26.0
+   cupertino_native_better: ^2.26.1
    ```
 
 2. Update imports:

@@ -316,11 +316,9 @@ void main() {
     'views has one overlay over every native view under it',
     (tester) async {
       final navigator = await pumpPage(tester);
-      // Nothing over the page: no draw after it.
-      expect(overlaysIn(underKey).evaluate(), hasLength(2));
-      for (final e in overlaysIn(underKey).evaluate()) {
-        expect(draws(e.renderObject), isFalse);
-      }
+      // Nothing over the page: no draw after it, and nothing in the overlay
+      // (#269).
+      expect(overlaysIn(underKey), findsNothing);
       final created = recordCreates(tester, <int>[]);
       push(navigator);
       await tester.pump();
@@ -344,9 +342,7 @@ void main() {
       await settle(tester);
       navigator.currentState!.pop();
       await settle(tester);
-      for (final e in overlaysIn(underKey).evaluate()) {
-        expect(draws(e.renderObject), isFalse);
-      }
+      expect(overlaysIn(underKey), findsNothing);
       await close(tester);
     },
     skip: skip,

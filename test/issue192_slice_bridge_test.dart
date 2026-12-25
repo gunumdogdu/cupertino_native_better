@@ -130,8 +130,7 @@ void main() {
   final drawsBridge = paints
     ..rect(color: bridgePaint, style: PaintingStyle.stroke);
 
-  /// Every view has an overlay bridge since #205; the ones drawing, of the
-  /// views [within] if given. While the dialog is up, one view of the page
+  /// The views with a draw in the overlay, of those [within] if given. While the dialog is up, one view of the page
   /// under it draws there too (#254).
   int overlayDraws(WidgetTester tester, {Finder? within}) =>
       named('_OverlayBridge', within: within)
@@ -157,10 +156,10 @@ void main() {
       final inDialog = named('_SliceBridge', within: find.byKey(dialogKey));
       expect(inDialog, findsOneWidget);
       expect(tester.renderObject(inDialog), drawsBridge);
-      // ...and from the route's overlay, outside every clip. The views on
-      // the page have one too since #205; one of them draws after the page
-      // while the dialog is over it (#254).
-      expect(named('_OverlayBridge'), findsNWidgets(3));
+      // ...and from the route's overlay, outside every clip. One of the
+      // views on the page draws after it while the dialog is over it (#254);
+      // the other has nothing to draw, so nothing in the overlay (#269).
+      expect(named('_OverlayBridge'), findsNWidgets(2));
       expect(overlayDraws(tester, within: find.byKey(dialogKey)), 1);
       expect(overlayDraws(tester), 2);
 

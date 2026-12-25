@@ -1,3 +1,18 @@
+## 2.26.1
+
+> On Flutter versions before 3.50.3, hiding a page with one of these controls and showing it again no longer empties the accessibility tree on iOS (#269).
+
+### Fixed — going back to a page could leave the app without accessibility elements (#269)
+- **The bug.** On iOS with Flutter before 3.50.3: go to another tab of an `IndexedStack` and back to one with a control of this package, and VoiceOver and UI tests could find nothing in the app until it restarted. The screen looked normal and took taps.
+- **Why.** Every control kept an `OverlayPortal` open to draw in when it needs to, and an open one has an accessibility node even while it draws nothing. When the page around the control leaves the accessibility tree and comes back, those Flutter versions list that node without sending it again, and the iOS engine can then lose the whole tree (flutter/flutter#194541, fixed in 3.50.3).
+- **The fix.** The portal is open only while it draws, and closes when the accessibility tree no longer reaches the control. It still opens in the same frame as before, so what #192, #205, #254 and #256 fixed stays fixed.
+- It wasn't only tabs. In tests that follow the engine's list of nodes, the same faulty update came from opening a `Drawer`, from a dialog or page that fades in with a control on it, from a push over a hidden tab, and from a tab change under an open popover. None of them sends it now.
+- The README now recommends Flutter 3.50.3 or later for iOS apps, because other widgets that draw in an overlay, such as Flutter's own `Slider`, can still cause this on earlier versions.
+- **Checked.** The example from the issue (`PROBE=issue269`), reading the real accessibility tree, on Flutter 3.44.0 (iPhone 17 Pro simulator, iOS 26.2) and 3.47.9 (iPhone 18 Pro simulator, iOS 27.0). Back on the first tab, 2.26.0 had no labelled elements left in 3 of 3 launches on both, and with the fix all 6 are there in 3 of 3. VoiceOver itself and a physical device weren't tried.
+- **Drawing.** The screens of #192, #205, #254 and #256 look the same as in 2.26.0 on Flutter 3.44.0 and 3.47.9, and draw everything on 3.50.4. In recordings of #254 and #256, no frame shows the first page through the pushed one; with the portal kept closed, nearly every frame does on 3.47.9.
+
+Thanks to @jplopez99 for #269, with the cause, an example and a proposed fix.
+
 ## 2.26.0
 
 > The dot of a `CNTabBarItem.dotBadge` item stays in its place while a tab is pressed (#267), and `CNScrollEdgeEffect` can round its own corners, for a sheet with rounded corners (#265).

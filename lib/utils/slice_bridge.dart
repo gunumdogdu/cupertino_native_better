@@ -95,6 +95,16 @@ import 'package:flutter/widgets.dart';
 /// while native views are live, so they are there when a page first shows.
 /// Flutter 3.50 went back to drawing all of it in overlays, so none is
 /// placed there.
+///
+/// **Accessibility (#269).** What this draws in the route's overlay is in an
+/// [OverlayPortal], whose overlay child has a semantics node even though it
+/// describes nothing. Before Flutter 3.50.3, when the page around the native
+/// view left the semantics tree without its route (a tab in an
+/// [IndexedStack], a page under a scrim, one that fades in) and came back
+/// while that node existed, the iOS engine lost the whole accessibility tree
+/// until the app restarted (flutter/flutter#190357, flutter/flutter#194541).
+/// So the portal shows only while it draws, and with semantics on, only
+/// while the native view is where the semantics tree reaches it.
 class CNSliceBridge extends StatefulWidget {
   /// Wraps the native view [child].
   const CNSliceBridge({super.key, required this.child});
@@ -282,12 +292,15 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
   }
 
   /// Whether this view places the empty native view after its route's
-  /// content: one view per route does, the first one tracked.
+  /// content: one view per route does, the first one tracked whose portal
+  /// can show.
   bool get _ownsRouteSentinel {
     final route = _route;
     if (route == null || _portal == null) return false;
     for (final entry in CNSliceBridge._live.entries) {
-      if (entry.value == route && entry.key._portal != null) {
+      if (entry.value == route &&
+          entry.key._portal != null &&
+          !entry.key._outOfSemantics) {
         return identical(entry.key, this);
       }
     }
@@ -295,10 +308,81 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
   }
 
   /// Set on the first build when the view is in a route with an overlay to
-  /// draw in. It draws only while the view bridges, or places the empty
-  /// native view after the route's content while a route over it shows.
+  /// draw in. It shows only while it draws (#269): while the view bridges,
+  /// or places the empty native view after the route's content while a route
+  /// over it shows.
   OverlayPortalController? _portal;
   bool _portalDecided = false;
+
+  /// Whether the portal has something to draw, as of the last build.
+  bool _portalDraws = false;
+
+  /// Whether the semantics tree doesn't reach the view, as of the last frame
+  /// it was checked in: the portal is then hidden (#269).
+  bool _outOfSemantics = false;
+  bool _portalWatched = false;
+
+  /// Checks the portal after this frame, and after each one that follows
+  /// while it draws or could: before a page that left the semantics tree in
+  /// this frame can come back in the next.
+  void _watchPortal() {
+    if (_portalWatched) return;
+    _portalWatched = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _portalWatched = false;
+      final portal = _portal;
+      if (!mounted || portal == null) return;
+      final couldDraw = _portalDraws || (_outOfSemantics && _wouldDraw);
+      final out =
+          couldDraw &&
+          SemanticsBinding.instance.semanticsEnabled &&
+          !_semanticsReach();
+      if (portal.isShowing && (out || !_portalDraws)) portal.hide();
+      if (out != _outOfSemantics) {
+        _outOfSemantics = out;
+        // Another view of the route may have to take over, or give back.
+        CNSliceBridge._changes.value++;
+      }
+      if (couldDraw) _watchPortal();
+    });
+  }
+
+  /// Whether the portal would draw if the semantics tree reached the view.
+  bool get _wouldDraw => _bridges || _covered;
+
+  /// Whether the semantics tree reaches the view from the overlay its portal
+  /// draws in: not in a hidden tab, not faded out, not scrolled away. True
+  /// for a view whose whole route is offstage: the portal is too.
+  ///
+  /// An [ExcludeSemantics] around the view doesn't count: the view shows, so
+  /// the draws are needed, and it doesn't come back into the tree.
+  bool _semanticsReach() {
+    final view = context.findRenderObject();
+    final overlay = Overlay.maybeOf(context)?.context.findRenderObject();
+    if (view is! RenderBox || !view.hasSize || overlay == null) return false;
+    var rect = Offset.zero & view.size;
+    if (rect.isEmpty) return false;
+    RenderObject child = view;
+    while (child != overlay) {
+      final parent = child.parent;
+      if (parent == null) return false;
+      if (parent is! RenderExcludeSemantics) {
+        var visited = false;
+        parent.visitChildrenForSemantics((object) {
+          if (identical(object, child)) visited = true;
+        });
+        if (!visited) return parent == overlay;
+      }
+      final transform = Matrix4.identity();
+      parent.applyPaintTransform(child, transform);
+      rect = MatrixUtils.transformRect(transform, rect);
+      final clip = parent.describeApproximatePaintClip(child);
+      if (clip != null) rect = rect.intersect(clip);
+      if (rect.isEmpty) return false;
+      child = parent;
+    }
+    return true;
+  }
 
   /// The empty native view placed before the view while it bridges,
   /// created the first time it does.
@@ -407,12 +491,12 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
       _portalDecided = true;
       // In an opaque route too: it shows the page under it while it slides
       // in or out (#205), and a route over it shows while it slides in or
-      // off (#254). The portal draws only while the view bridges, or while
-      // a route over this one shows.
+      // off (#254). The portal shows only while the view bridges, or while
+      // a route over this one shows (#269).
       if (defaultTargetPlatform == TargetPlatform.iOS &&
           route != null &&
           Overlay.maybeOf(context) != null) {
-        _portal = OverlayPortalController()..show();
+        _portal = OverlayPortalController();
       }
     }
   }
@@ -486,7 +570,7 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
       onExitsNeeded: (count) => scheduleMicrotask(() => _needExits(count)),
       child: widget.child,
     );
-    final portal = _portal;
+    var portal = _portal;
     if (portal == null) return child;
     // The portal exists on iOS only.
     final covers = _covered && _ownsRouteSentinel;
@@ -494,6 +578,13 @@ class _CNSliceBridgeState extends State<CNSliceBridge> {
       _routeSentinelRequested = true;
       scheduleMicrotask(_createRouteSentinel);
     }
+    _portalDraws = (bridges || covers) && !_outOfSemantics;
+    if (_portalDraws && !portal.isShowing) {
+      // In this frame: a controller can't be shown during a build once it is
+      // attached, but the portal takes over the state of a new one.
+      portal = _portal = OverlayPortalController()..show();
+    }
+    if (_portalDraws || _outOfSemantics || portal.isShowing) _watchPortal();
     return OverlayPortal(
       controller: portal,
       overlayChildBuilder: (_) => _OverlayBridge(
