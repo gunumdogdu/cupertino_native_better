@@ -14,7 +14,6 @@ class CupertinoSegmentedControlPlatformView: NSObject, FlutterPlatformView {
   private var perSymbolGradientEnabled: [NSNumber?] = []
   /// `CNSymbol.weight` per segment, or nil for the default.
   private var perSymbolWeights: [String?] = []
-  private var defaultIconSize: CGFloat? = nil
   private var defaultIconColor: UIColor? = nil
   private var defaultIconPalette: [UIColor] = []
   private var defaultIconRenderingMode: String? = nil
@@ -46,16 +45,14 @@ class CupertinoSegmentedControlPlatformView: NSObject, FlutterPlatformView {
       if let v = dict["isDark"] as? NSNumber { isDark = v.boolValue }
       if let style = dict["style"] as? [String: Any] {
         if let n = style["tint"] as? NSNumber { tint = Self.colorFromARGB(n.intValue) }
-        if let n = style["iconColor"] as? NSNumber { self.defaultIconColor = Self.colorFromARGB(n.intValue) }
-        if let s = style["iconSize"] as? NSNumber { self.defaultIconSize = CGFloat(truncating: s) }
-        if let arr = style["iconPaletteColors"] as? [NSNumber] { self.defaultIconPalette = arr.map { Self.colorFromARGB($0.intValue) } }
-        if let mode = style["iconRenderingMode"] as? String { self.defaultIconRenderingMode = mode }
-        if let g = style["iconGradientEnabled"] as? NSNumber { self.defaultIconGradientEnabled = g.boolValue }
       }
     }
 
     super.init()
-    if let dict = args as? [String: Any] { readSymbolOptions(dict) }
+    if let dict = args as? [String: Any] {
+      readSymbolOptions(dict)
+      _ = readIconStyle(dict["style"] as? [String: Any] ?? [:])
+    }
 
     // Flutter's text direction (#142): the segment order follows it.
     CNLayoutDirection.apply(CNLayoutDirection.read(args as? [String: Any]), to: container)
@@ -109,14 +106,14 @@ class CupertinoSegmentedControlPlatformView: NSObject, FlutterPlatformView {
         } else { result(FlutterError(code: "bad_args", message: "Missing enabled", details: nil)) }
       case "setStyle":
         if let args = call.arguments as? [String: Any] {
-          UIView.animate(withDuration: 0.25, delay: 0, options: .curveEaseInOut) {
-            if #available(iOS 13.0, *), let n = args["tint"] as? NSNumber {
-              self.control.selectedSegmentTintColor = Self.colorFromARGB(n.intValue)
+          if #available(iOS 13.0, *), args.keys.contains("tint") {
+            // A null tint restores the system's colour.
+            let tint = (args["tint"] as? NSNumber).map { Self.colorFromARGB($0.intValue) }
+            UIView.animate(withDuration: 0.25, delay: 0, options: .curveEaseInOut) {
+              self.control.selectedSegmentTintColor = tint
             }
           }
-          if let n = args["iconColor"] as? NSNumber { self.defaultIconColor = Self.colorFromARGB(n.intValue) }
-          if let s = args["iconSize"] as? NSNumber { self.defaultIconSize = CGFloat(truncating: s) }
-          self.rebuildSegments()
+          if self.readIconStyle(args) { self.rebuildSegments() }
           result(nil)
         } else { result(FlutterError(code: "bad_args", message: "Missing style", details: nil)) }
       case "setBrightness":
@@ -195,6 +192,30 @@ class CupertinoSegmentedControlPlatformView: NSObject, FlutterPlatformView {
     perSymbolWeights = ((dict["sfSymbolWeights"] as? [Any]) ?? []).map { $0 as? String }
   }
 
+  /// The style of the symbols that don't set their own, from creation params
+  /// or `setStyle`: a null value goes back to the default. Returns whether
+  /// [style] had any of it, so the segments have to be built again.
+  private func readIconStyle(_ style: [String: Any]) -> Bool {
+    var found = false
+    if style.keys.contains("iconColor") {
+      defaultIconColor = (style["iconColor"] as? NSNumber).map { Self.colorFromARGB($0.intValue) }
+      found = true
+    }
+    if style.keys.contains("iconPaletteColors") {
+      defaultIconPalette = ((style["iconPaletteColors"] as? [NSNumber]) ?? []).map { Self.colorFromARGB($0.intValue) }
+      found = true
+    }
+    if style.keys.contains("iconRenderingMode") {
+      defaultIconRenderingMode = style["iconRenderingMode"] as? String
+      found = true
+    }
+    if style.keys.contains("iconGradientEnabled") {
+      defaultIconGradientEnabled = (style["iconGradientEnabled"] as? NSNumber)?.boolValue ?? false
+      found = true
+    }
+    return found
+  }
+
   /// The label style on this control only, for its normal and selected
   /// segments (#143). A font is set only when a family, size or weight is;
   /// otherwise the segments keep the system font and only take the colours.
@@ -237,12 +258,18 @@ class CupertinoSegmentedControlPlatformView: NSObject, FlutterPlatformView {
     return ImageUtils.colorFromARGB(argb)
   }
 
+  /// Builds the segments again, keeping the selection, which UIKit drops
+  /// with the segments (#271).
   private func rebuildSegments() {
+    let selected = control.selectedSegmentIndex
+    defer {
+      control.selectedSegmentIndex = selected < control.numberOfSegments ? selected : UISegmentedControl.noSegment
+    }
     control.removeAllSegments()
     let count = max(labels.count, symbols.count)
     for idx in 0..<count {
       if idx < symbols.count, var image = UIImage(systemName: symbols[idx]) {
-        if let size = (idx < perSymbolSizes.count ? perSymbolSizes[idx] : nil) ?? defaultIconSize {
+        if let size = idx < perSymbolSizes.count ? perSymbolSizes[idx] : nil {
           let cfg = UIImage.SymbolConfiguration(pointSize: size)
           if let newImg = image.applyingSymbolConfiguration(cfg) { image = newImg }
         }

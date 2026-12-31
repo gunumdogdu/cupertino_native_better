@@ -163,9 +163,12 @@ class ReusableDarwinPlatformView extends StatefulWidget {
   /// still keeps its own view when [reuseKey] is set.
   final bool reuse;
 
-  /// What the native view shows when it is kept, handed to the next widget
-  /// that shows it.
-  final Object? Function()? memo;
+  /// What the native view with this id shows when it is kept, handed to the
+  /// next widget that shows it.
+  ///
+  /// When one widget swaps a native view for a kept one, it is called after
+  /// [onPlatformViewReused] for the other view, in the same frame.
+  final Object? Function(int id)? memo;
 
   @override
   State<ReusableDarwinPlatformView> createState() =>
@@ -290,7 +293,7 @@ class _ReusableDarwinPlatformViewState
           _ParkedView(
             key: key,
             controller: controller,
-            memo: widget.memo?.call(),
+            memo: widget.memo?.call(controller.id),
             focus: _focus,
             parkedAt: ReusablePlatformViews.debugNow(),
           ),

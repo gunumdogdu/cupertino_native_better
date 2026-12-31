@@ -144,8 +144,13 @@ class CupertinoSliderPlatformView: NSObject, FlutterPlatformView {
       case "setStyle":
         if let args = call.arguments as? [String: Any] {
           if let n = args["trackTint"] as? NSNumber { self.slider.minimumTrackTintColor = Self.colorFromARGB(n.intValue) }
-          if let n = args["trackBackgroundTint"] as? NSNumber { self.slider.maximumTrackTintColor = Self.colorFromARGB(n.intValue) }
-          if let n = args["thumbTint"] as? NSNumber { self.slider.thumbTintColor = Self.colorFromARGB(n.intValue) }
+          // A null colour, removed in Dart, goes back to the system's.
+          if args.keys.contains("trackBackgroundTint") {
+            self.slider.maximumTrackTintColor = (args["trackBackgroundTint"] as? NSNumber).map { Self.colorFromARGB($0.intValue) }
+          }
+          if args.keys.contains("thumbTint") {
+            self.slider.thumbTintColor = (args["thumbTint"] as? NSNumber).map { Self.colorFromARGB($0.intValue) }
+          }
           if let n = args["tint"] as? NSNumber {
             let c = Self.colorFromARGB(n.intValue)
             if self.slider.minimumTrackTintColor == nil { self.slider.minimumTrackTintColor = c }

@@ -558,7 +558,8 @@ struct IconSource {
   }
 
   /// Applies a `setButtonIcon` update: a new source replaces the old one;
-  /// size, colour and mode change only when sent.
+  /// size, colour and mode change only when sent, and one sent without a
+  /// value was taken away.
   mutating func update(_ args: [String: Any]) {
     let hasAsset = (args["buttonAssetPath"] as? String).map { !$0.isEmpty } ?? false
     let hasData = args["buttonImageData"] is FlutterStandardTypedData
@@ -572,10 +573,16 @@ struct IconSource {
       if hasCustom { customIconBytes = (args["buttonCustomIconBytes"] as? FlutterStandardTypedData)?.data }
       if hasSymbol { symbolName = args["buttonIconName"] as? String }
     }
-    if let s = args["buttonIconSize"] as? NSNumber { size = CGFloat(truncating: s) }
-    if let c = args["buttonIconColor"] as? NSNumber { color = ImageUtils.colorFromARGB(c.intValue) }
-    if let m = args["buttonIconRenderingMode"] as? String { mode = m }
-    if let p = args["buttonIconPaletteColors"] as? [NSNumber] { palette = p.map { ImageUtils.colorFromARGB($0.intValue) } }
+    if args.keys.contains("buttonIconSize") {
+      size = (args["buttonIconSize"] as? NSNumber).map { CGFloat(truncating: $0) }
+    }
+    if args.keys.contains("buttonIconColor") {
+      color = (args["buttonIconColor"] as? NSNumber).map { ImageUtils.colorFromARGB($0.intValue) }
+    }
+    if args.keys.contains("buttonIconRenderingMode") { mode = args["buttonIconRenderingMode"] as? String }
+    if args.keys.contains("buttonIconPaletteColors") {
+      palette = (args["buttonIconPaletteColors"] as? [NSNumber] ?? []).map { ImageUtils.colorFromARGB($0.intValue) }
+    }
     if let w = args["buttonIconWeight"] as? String { weight = w.isEmpty ? nil : w }
   }
 

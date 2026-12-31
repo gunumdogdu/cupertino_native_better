@@ -21,7 +21,6 @@ class CupertinoSegmentedControlNSView: NSView {
   private var perSymbolModes: [String?] = []
   /// `CNSymbol.weight` per segment, or nil for the default.
   private var perSymbolWeights: [String?] = []
-  private var defaultIconSize: CGFloat? = nil
   private var defaultIconColor: NSColor? = nil
   private var defaultIconPalette: [NSColor] = []
   private var defaultIconRenderingMode: String? = nil
@@ -175,11 +174,18 @@ class CupertinoSegmentedControlNSView: NSView {
     invalidateIntrinsicContentSize()
   }
 
+  /// The style of the symbols that don't set their own; a null value goes
+  /// back to the default.
   private func readIconStyle(_ style: [String: Any]) {
-    if let s = style["iconSize"] as? NSNumber { defaultIconSize = CGFloat(truncating: s) }
-    if let n = style["iconColor"] as? NSNumber { defaultIconColor = Self.colorFromARGB(n.intValue) }
-    if let arr = style["iconPaletteColors"] as? [NSNumber] { defaultIconPalette = arr.map { Self.colorFromARGB($0.intValue) } }
-    if let mode = style["iconRenderingMode"] as? String { defaultIconRenderingMode = mode }
+    if style.keys.contains("iconColor") {
+      defaultIconColor = (style["iconColor"] as? NSNumber).map { Self.colorFromARGB($0.intValue) }
+    }
+    if style.keys.contains("iconPaletteColors") {
+      defaultIconPalette = ((style["iconPaletteColors"] as? [NSNumber]) ?? []).map { Self.colorFromARGB($0.intValue) }
+    }
+    if style.keys.contains("iconRenderingMode") {
+      defaultIconRenderingMode = style["iconRenderingMode"] as? String
+    }
   }
 
   private func configureSegments() {
@@ -206,7 +212,7 @@ class CupertinoSegmentedControlNSView: NSView {
   /// symbol would vanish on a bezel of the same accent colour.
   private func symbolImage(_ i: Int, description: String, selected: Bool) -> NSImage? {
     guard let image = NSImage(systemSymbolName: symbols[i], accessibilityDescription: description) else { return nil }
-    let requested = (i < perSymbolSizes.count ? perSymbolSizes[i] : nil) ?? defaultIconSize ?? 24
+    let requested = (i < perSymbolSizes.count ? perSymbolSizes[i] : nil) ?? 24
     let weight = CNSymbolWeight.fontWeight(i < perSymbolWeights.count ? perSymbolWeights[i] : nil) ?? .regular
     let size = NSImage.SymbolConfiguration(pointSize: max(8, 13 * requested / 24), weight: weight, scale: .large)
     guard !selected, let colors = colorConfiguration(i) else {

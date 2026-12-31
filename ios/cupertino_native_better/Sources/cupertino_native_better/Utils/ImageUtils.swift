@@ -4,6 +4,19 @@ import SVGKit
 
 /// Shared utility functions for image loading, color conversion, and image processing
 final class ImageUtils {
+
+  /// Draws a symbol in shades of [color], pixel for pixel as
+  /// `init(hierarchicalColor:)` does. A glass button takes that one for a
+  /// template and draws it in its own colour; palette colours it keeps.
+  @available(iOS 15.0, *)
+  static func hierarchicalConfiguration(_ color: UIColor) -> UIImage.SymbolConfiguration {
+    var alpha: CGFloat = 1
+    color.getRed(nil, green: nil, blue: nil, alpha: &alpha)
+    return UIImage.SymbolConfiguration(paletteColors: [
+      color, color.withAlphaComponent(alpha * 0.5), color.withAlphaComponent(alpha * 0.25),
+    ])
+  }
+
   
   // MARK: - Color Conversion
   

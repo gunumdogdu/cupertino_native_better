@@ -388,10 +388,9 @@ class _CNButtonState extends State<CNButton>
   CNGlassAppearance? _lastAppearance;
   int? _lastTint;
   String? _lastTitle;
-  String? _lastIconName;
-  double? _lastIconSize;
-  CNSymbolWeight? _lastIconWeight;
-  int? _lastIconColor;
+  // `_symbolArgs` and `_assetStyleArgs` as last sent.
+  String? _lastSymbol;
+  String? _lastAssetStyle;
   double? _intrinsicWidth;
   double? _intrinsicHeight;
   CNButtonStyle? _lastStyle;
@@ -468,6 +467,29 @@ class _CNButtonState extends State<CNButton>
       _measuredSizes.remove(_measuredSizes.keys.first);
     }
   }
+
+  /// The SF Symbol and everything that changes how it is drawn, as
+  /// `setButtonIcon` takes it. A null puts that part back to its default.
+  Map<String, dynamic> _symbolArgs() => {
+    'buttonIconName': widget.icon?.name,
+    'buttonIconSize': widget.icon?.size,
+    // An empty name goes back to the system's weight.
+    'buttonIconWeight': widget.icon?.weight?.name ?? '',
+    'buttonIconColor': resolveColorToArgb(widget.icon?.color, context),
+    'buttonIconRenderingMode': widget.icon?.mode?.name,
+    'buttonIconPaletteColors': widget.icon?.paletteColors
+        ?.map((c) => resolveColorToArgb(c, context))
+        .toList(),
+    'buttonIconGradientEnabled': widget.icon?.gradient,
+  };
+
+  /// The same for an image asset, without the image itself.
+  Map<String, dynamic> _assetStyleArgs() => {
+    'buttonIconSize': widget.imageAsset?.size,
+    'buttonIconColor': resolveColorToArgb(widget.imageAsset?.color, context),
+    'buttonIconRenderingMode': widget.imageAsset?.mode?.name,
+    'buttonIconGradientEnabled': widget.imageAsset?.gradient,
+  };
 
   String get _customIconLook =>
       '${widget.config.customIconSize}|${widget.config.customIconFit.name}';
@@ -985,10 +1007,8 @@ class _CNButtonState extends State<CNButton>
     _lastIsDark = _isDark;
     _lastAppearance = widget.config.appearance;
     _lastTitle = widget.label;
-    _lastIconName = widget.icon?.name;
-    _lastIconSize = widget.icon?.size;
-    _lastIconWeight = widget.icon?.weight;
-    _lastIconColor = resolveColorToArgb(widget.icon?.color, context);
+    _lastSymbol = '${_symbolArgs()}';
+    _lastAssetStyle = '${_assetStyleArgs()}';
     _lastStyle = widget.config.style;
     _lastImagePlacement = widget.config.imagePlacement;
     _lastImagePadding = widget.config.imagePadding;
@@ -1122,13 +1142,6 @@ class _CNButtonState extends State<CNButton>
     if (ch == null) return;
     // Capture all context-derived values before any async operations
     final tint = resolveColorToArgb(_effectiveTint, context);
-    final preIconName = widget.icon?.name;
-    final preIconSize = widget.icon?.size;
-    final preIconColor = resolveColorToArgb(widget.icon?.color, context);
-    final preImageAssetColor = resolveColorToArgb(
-      widget.imageAsset?.color,
-      context,
-    );
     final labelColorArgb = widget.config.labelColor != null
         ? resolveColorToArgb(widget.config.labelColor!, context)
         : null;
@@ -1143,9 +1156,8 @@ class _CNButtonState extends State<CNButton>
     final labelWeight = widget.config.labelFontWeight?.value;
     // Resolved here too: the icon is sent after several awaits, and the
     // button can be gone by then (#245).
-    final prePaletteColors = widget.icon?.paletteColors
-        ?.map((c) => resolveColorToArgb(c, context))
-        .toList();
+    final symbolArgs = _symbolArgs();
+    final assetStyle = _assetStyleArgs();
 
     if (_lastTint != tint) {
       // A tint set back to null resets the native one.
@@ -1252,9 +1264,6 @@ class _CNButtonState extends State<CNButton>
     if (widget.icon != null ||
         widget.imageAsset != null ||
         widget.customIcon != null) {
-      final iconName = preIconName;
-      final iconSize = preIconSize;
-      final iconColor = preIconColor;
       final updates = <String, dynamic>{};
 
       // Check if imageAsset path or data changed
@@ -1293,44 +1302,17 @@ class _CNButtonState extends State<CNButton>
                 resolvedAssetPath,
                 widget.imageAsset!.imageData,
               );
-          updates['buttonIconSize'] = widget.imageAsset!.size;
-          if (widget.imageAsset!.color != null) {
-            if (mounted) {
-              updates['buttonIconColor'] = resolveColorToArgb(
-                widget.imageAsset!.color,
-                context,
-              );
-            }
-          }
-          if (widget.imageAsset!.mode != null) {
-            updates['buttonIconRenderingMode'] = widget.imageAsset!.mode!.name;
-          }
-          if (widget.imageAsset!.gradient != null) {
-            updates['buttonIconGradientEnabled'] = widget.imageAsset!.gradient;
-          }
+          updates.addAll(assetStyle);
           // Update tracking variables
           _lastImageAssetPath = widget.imageAsset!.assetPath;
           _lastImageAssetData = widget.imageAsset!.imageData;
+          _lastAssetStyle = '$assetStyle';
           _lastCustomIcon = null; // Clear custom icon tracking
         } else {
           // Even if path didn't change, check if other imageAsset properties changed
-          final sizeChanged = _lastIconSize != widget.imageAsset!.size;
-          final colorChanged = _lastIconColor != preImageAssetColor;
-
-          if (sizeChanged || colorChanged) {
-            updates['buttonIconSize'] = widget.imageAsset!.size;
-            if (widget.imageAsset!.color != null &&
-                preImageAssetColor != null) {
-              updates['buttonIconColor'] = preImageAssetColor;
-            }
-            if (widget.imageAsset!.mode != null) {
-              updates['buttonIconRenderingMode'] =
-                  widget.imageAsset!.mode!.name;
-            }
-            if (widget.imageAsset!.gradient != null) {
-              updates['buttonIconGradientEnabled'] =
-                  widget.imageAsset!.gradient;
-            }
+          if (_lastAssetStyle != '$assetStyle') {
+            _lastAssetStyle = '$assetStyle';
+            updates.addAll(assetStyle);
             // Always include asset path when updating other properties
             final resolvedAssetPath = await resolveAssetPathForPixelRatio(
               widget.imageAsset!.assetPath,
@@ -1372,7 +1354,8 @@ class _CNButtonState extends State<CNButton>
               updates['buttonIconRenderingMode'] = widget.icon!.mode!.name;
             }
             if (widget.icon?.paletteColors != null) {
-              updates['buttonIconPaletteColors'] = prePaletteColors;
+              updates['buttonIconPaletteColors'] =
+                  symbolArgs['buttonIconPaletteColors'];
             }
             if (widget.icon?.gradient != null) {
               updates['buttonIconGradientEnabled'] = widget.icon!.gradient;
@@ -1384,47 +1367,13 @@ class _CNButtonState extends State<CNButton>
           }
         }
       } else {
-        // Fallback to SF Symbol
-        // Check if any SF Symbol properties changed OR if we switched from another icon type
-        bool hasChanges = false;
-
-        if (_lastIconName != iconName && iconName != null) {
-          hasChanges = true;
-          _lastIconName = iconName;
-        }
-        if (_lastIconSize != iconSize && iconSize != null) {
-          hasChanges = true;
-          _lastIconSize = iconSize;
-        }
-        if (_lastIconColor != iconColor && iconColor != null) {
-          hasChanges = true;
-          _lastIconColor = iconColor;
-        }
-        if (_lastIconWeight != widget.icon?.weight) {
-          hasChanges = true;
-          _lastIconWeight = widget.icon?.weight;
-        }
-
-        // If any property changed OR icon type changed, include the icon source
-        if ((hasChanges || iconTypeChanged) && iconName != null) {
-          updates['buttonIconName'] = iconName;
-          // An empty name goes back to the system's weight.
-          updates['buttonIconWeight'] = widget.icon?.weight?.name ?? '';
-          if (iconSize != null) {
-            updates['buttonIconSize'] = iconSize;
-          }
-          if (iconColor != null) {
-            updates['buttonIconColor'] = iconColor;
-          }
-          if (widget.icon?.mode != null) {
-            updates['buttonIconRenderingMode'] = widget.icon!.mode!.name;
-          }
-          if (widget.icon?.paletteColors != null) {
-            updates['buttonIconPaletteColors'] = prePaletteColors;
-          }
-          if (widget.icon?.gradient != null) {
-            updates['buttonIconGradientEnabled'] = widget.icon!.gradient;
-          }
+        // Fallback to SF Symbol, sent whole when any part of it changed (a
+        // colour or mode taken away included) or it replaces another icon.
+        final symbol = '$symbolArgs';
+        if ((_lastSymbol != symbol || iconTypeChanged) &&
+            symbolArgs['buttonIconName'] != null) {
+          _lastSymbol = symbol;
+          updates.addAll(symbolArgs);
           // Clear imageAsset and customIcon tracking when using SF Symbol
           if (iconTypeChanged) {
             _lastImageAssetPath = null;

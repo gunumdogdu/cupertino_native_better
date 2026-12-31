@@ -595,7 +595,8 @@ class _CNSliderState extends State<CNSlider> with ModalHideMixin<CNSlider> {
       styleUpdate['tint'] = tint;
       _lastTint = tint;
     }
-    if (_lastThumbTint != thumb && thumb != null) {
+    if (_lastThumbTint != thumb) {
+      // Null goes back to the system's colour.
       styleUpdate['thumbTint'] = thumb;
       _lastThumbTint = thumb;
     }
@@ -603,7 +604,7 @@ class _CNSliderState extends State<CNSlider> with ModalHideMixin<CNSlider> {
       styleUpdate['trackTint'] = track;
       _lastTrackTint = track;
     }
-    if (_lastTrackBgTint != trackBg && trackBg != null) {
+    if (_lastTrackBgTint != trackBg) {
       styleUpdate['trackBackgroundTint'] = trackBg;
       _lastTrackBgTint = trackBg;
     }
@@ -658,7 +659,8 @@ class _CNSliderState extends State<CNSlider> with ModalHideMixin<CNSlider> {
       styleUpdate['tint'] = tint;
       _lastTint = tint;
     }
-    if (_lastThumbTint != thumb && thumb != null) {
+    if (_lastThumbTint != thumb) {
+      // Null goes back to the system's colour.
       styleUpdate['thumbTint'] = thumb;
       _lastThumbTint = thumb;
     }
@@ -666,7 +668,7 @@ class _CNSliderState extends State<CNSlider> with ModalHideMixin<CNSlider> {
       styleUpdate['trackTint'] = track;
       _lastTrackTint = track;
     }
-    if (_lastTrackBgTint != trackBg && trackBg != null) {
+    if (_lastTrackBgTint != trackBg) {
       styleUpdate['trackBackgroundTint'] = trackBg;
       _lastTrackBgTint = trackBg;
     }

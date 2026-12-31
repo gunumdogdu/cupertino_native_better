@@ -111,10 +111,17 @@ class CupertinoIconPlatformView: NSObject, FlutterPlatformView {
       case "setStyle":
         if let args = call.arguments as? [String: Any] {
           if let v = args["iconSize"] as? NSNumber { self.size = CGFloat(truncating: v) }
-          if let v = args["iconColor"] as? NSNumber { self.color = Self.colorFromARGB(v.intValue) }
-          if let arr = args["iconPaletteColors"] as? [NSNumber] { self.palette = arr.map { Self.colorFromARGB($0.intValue) } }
-          if let mode = args["iconRenderingMode"] as? String { self.renderingMode = mode }
-          if let g = args["iconGradientEnabled"] as? NSNumber { self.gradientEnabled = g.boolValue }
+          // Sent without a value: it was taken away.
+          if args.keys.contains("iconColor") {
+            self.color = (args["iconColor"] as? NSNumber).map { Self.colorFromARGB($0.intValue) }
+          }
+          if args.keys.contains("iconPaletteColors") {
+            self.palette = (args["iconPaletteColors"] as? [NSNumber] ?? []).map { Self.colorFromARGB($0.intValue) }
+          }
+          if args.keys.contains("iconRenderingMode") { self.renderingMode = args["iconRenderingMode"] as? String }
+          if args.keys.contains("iconGradientEnabled") {
+            self.gradientEnabled = (args["iconGradientEnabled"] as? NSNumber)?.boolValue ?? false
+          }
           if let w = args["iconWeight"] as? String { self.weight = w.isEmpty ? nil : w }
           // Handle imageAsset properties
           if let assetPath = args["assetPath"] as? String, !assetPath.isEmpty {

@@ -555,14 +555,29 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
   MethodChannel? get platformViewChannel => _channel;
 
   MethodChannel? _channel;
+
+  /// The [_viewKeyString] of the native button that [_channel] talks to.
+  String? _channelViewKey;
+
+  /// Whether the native button is about to be replaced: a value its key is
+  /// made of changed, so the next build shows another one. This one is kept
+  /// for reuse under its own key, so it must keep showing what the key says:
+  /// changed to dark first, it came back on a light page (#271).
+  bool get _replacesNative => _channelViewKey != _viewKeyString();
+
+  /// The id of the native button behind [_channel].
+  int? _channelId;
+
+  /// The button [_onReused] just replaced, until [_keep] asks for it: its id
+  /// and what it shows.
+  (int, _PopupShown)? _outgoing;
+
   bool? _lastIsDark;
   int? _lastTint;
   String? _lastTitle;
   String? _lastSemanticLabel;
-  String? _lastIconName;
-  double? _lastIconSize;
-  CNSymbolWeight? _lastIconWeight;
-  int? _lastIconColor;
+  // `_iconArgs` as last sent.
+  String? _lastIcon;
   double? _intrinsicWidth;
   CNButtonStyle? _lastStyle;
   bool? _lastRtl;
@@ -925,17 +940,40 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
     return _preparedNow() ?? const _PopupPrep();
   }
 
+  /// The button's SF Symbol and everything that changes how its image is
+  /// drawn. In `setButtonIcon` a null puts that part back to its default; an
+  /// image asset or a custom icon itself comes with a new native view.
+  Map<String, dynamic> _iconArgs() => {
+    if (widget.buttonImageAsset == null && widget.buttonCustomIcon == null)
+      'buttonIconName': widget.buttonIcon?.name,
+    // Next to a label, an SF Symbol at the default size takes the label's
+    // size, as UIKit sizes a titled button's symbol.
+    'buttonIconSize': widget.isIconButton
+        ? widget.buttonImageAsset?.size ?? widget.buttonIcon?.size ?? 20.0
+        : widget.buttonImageAsset?.size ??
+              (widget.buttonIcon?.size == 24.0
+                  ? null
+                  : widget.buttonIcon?.size),
+    // An empty name goes back to the system's weight.
+    'buttonIconWeight': widget.buttonIcon?.weight?.name ?? '',
+    'buttonIconColor': resolveColorToArgb(
+      widget.buttonImageAsset?.color ??
+          widget.buttonCustomIconColor ??
+          widget.buttonIcon?.color,
+      context,
+    ),
+    'buttonIconRenderingMode': widget.buttonIcon?.mode?.name,
+    'buttonIconPaletteColors': widget.buttonIcon?.paletteColors
+        ?.map((c) => resolveColorToArgb(c, context))
+        .toList(),
+    'buttonIconGradientEnabled': widget.buttonIcon?.gradient,
+  };
+
   Widget _buildNativePopupMenu(BuildContext context, _PopupPrep prep) {
     const viewType = 'CupertinoNativePopupMenuButton';
 
     final capturedIsDark = _isDark;
     final capturedStyle = encodeStyle(context, tint: _effectiveTint);
-    final capturedButtonIconColor = resolveColorToArgb(
-      widget.buttonImageAsset?.color ??
-          widget.buttonCustomIconColor ??
-          widget.buttonIcon?.color,
-      context,
-    );
     final capturedLabelColor = resolveColorToArgb(widget.labelColor, context);
     final capturedLabelColorLight = resolveColorToArgb(
       widget.labelColorLight,
@@ -945,9 +983,6 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
       widget.labelColorDark,
       context,
     );
-    final capturedButtonPaletteColors = widget.buttonIcon?.paletteColors
-        ?.map((c) => resolveColorToArgb(c, context))
-        .toList();
     final resolvedButtonAssetPath = prep.buttonAssetPath;
     final buttonIconBytes = prep.buttonIconBytes;
 
@@ -978,31 +1013,15 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
               widget.buttonImageAsset!.imageData,
             ),
       },
+      ..._iconArgs()..removeWhere((_, v) => v == null || v == ''),
+      // Shown if the image asset can't be loaded.
       if (widget.buttonIcon != null) 'buttonIconName': widget.buttonIcon!.name,
-      // Next to a label, an SF Symbol at the default size takes the label's
-      // size, as UIKit sizes a titled button's symbol.
-      'buttonIconSize': ?(widget.isIconButton
-          ? widget.buttonImageAsset?.size ?? widget.buttonIcon?.size ?? 20.0
-          : widget.buttonImageAsset?.size ??
-                (widget.buttonIcon?.size == 24.0
-                    ? null
-                    : widget.buttonIcon?.size)),
-      if (capturedButtonIconColor != null)
-        'buttonIconColor': capturedButtonIconColor,
       if (widget.isIconButton) 'round': true,
       'height': widget.height,
       'buttonStyle': widget.buttonStyle.name,
       ...menu,
       'isDark': capturedIsDark,
       'style': capturedStyle,
-      if (widget.buttonIcon?.mode != null)
-        'buttonIconRenderingMode': widget.buttonIcon!.mode!.name,
-      if (capturedButtonPaletteColors != null)
-        'buttonIconPaletteColors': capturedButtonPaletteColors,
-      if (widget.buttonIcon?.gradient != null)
-        'buttonIconGradientEnabled': widget.buttonIcon!.gradient,
-      if (widget.buttonIcon?.weight != null)
-        'buttonIconWeight': widget.buttonIcon!.weight!.name,
       'preserveTopToBottomOrder': widget.preserveTopToBottomOrder,
       if (widget.buttonLabel != null && widget._hasButtonImage) ...{
         'imagePlacement': widget.imagePlacement.name,
@@ -1149,16 +1168,15 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
   void _onCreated(int id) {
     final ch = MethodChannel('CupertinoNativePopupMenuButton_$id');
     _channel = ch;
+    _channelId = id;
+    _channelViewKey = _viewKeyString();
     ch.setMethodCallHandler(_onMethodCall);
     resetHaloContainment();
     _lastTint = resolveColorToArgb(_effectiveTint, context);
     _lastIsDark = _isDark;
     _lastTitle = widget.buttonLabel;
     _lastSemanticLabel = widget.semanticLabel;
-    _lastIconName = widget.buttonIcon?.name;
-    _lastIconSize = widget.buttonIcon?.size;
-    _lastIconWeight = widget.buttonIcon?.weight;
-    _lastIconColor = resolveColorToArgb(widget.buttonIcon?.color, context);
+    _lastIcon = '${_iconArgs()}';
     _lastStyle = widget.buttonStyle;
     _lastRtl = nativeRtl(context, widget.textDirection);
     if (widget.isIconButton) return;
@@ -1168,22 +1186,30 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
 
   /// What a native button kept for reuse shows: the values this state last
   /// sent it (#166). The state stops using it.
-  Object? _keep() {
-    final shown = _PopupShown(
-      tint: _lastTint,
-      isDark: _lastIsDark,
-      title: _lastTitle,
-      semanticLabel: _lastSemanticLabel,
-      iconName: _lastIconName,
-      iconSize: _lastIconSize,
-      iconColor: _lastIconColor,
-      style: _lastStyle,
-      rtl: _lastRtl,
-    );
+  Object? _keep(int id) {
+    // Another kept button took over already, before this one was let go.
+    // Clearing `_channel` here cut that one off: it reported no selections
+    // and got no updates (#271).
+    final outgoing = _outgoing;
+    _outgoing = null;
+    if (outgoing != null && outgoing.$1 == id) return outgoing.$2;
+    final shown = _shown;
     _channel?.setMethodCallHandler(null);
     _channel = null;
+    _channelId = null;
     return shown;
   }
+
+  /// The values this state last sent its native button.
+  _PopupShown get _shown => _PopupShown(
+    tint: _lastTint,
+    isDark: _lastIsDark,
+    title: _lastTitle,
+    semanticLabel: _lastSemanticLabel,
+    icon: _lastIcon,
+    style: _lastStyle,
+    rtl: _lastRtl,
+  );
 
   /// Takes over a kept native button with this widget's configuration
   /// (#166). Called while the button is laid out, before the frame that
@@ -1191,15 +1217,19 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
   /// the sends) and reaches the button before it is on screen.
   void _onReused(int id, Object? memo) {
     final ch = MethodChannel('CupertinoNativePopupMenuButton_$id');
+    if (_channelId case final previous?) {
+      _outgoing = (previous, _shown);
+      _channel?.setMethodCallHandler(null);
+    }
     _channel = ch;
+    _channelId = id;
+    _channelViewKey = _viewKeyString();
     ch.setMethodCallHandler(_onMethodCall);
     final shown = memo is _PopupShown ? memo : const _PopupShown();
     _lastTint = shown.tint;
     _lastIsDark = shown.isDark;
     _lastSemanticLabel = shown.semanticLabel;
-    _lastIconName = shown.iconName;
-    _lastIconSize = shown.iconSize;
-    _lastIconColor = shown.iconColor;
+    _lastIcon = shown.icon;
     _lastStyle = shown.style;
     _lastTitle = shown.title;
     _lastRtl = shown.rtl;
@@ -1355,7 +1385,10 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
 
   Future<void> _syncPropsToNativeIfNeeded() async {
     final ch = _channel;
-    if (ch == null) return;
+    if (ch == null || _replacesNative) return;
+    // Whether another native button took over during an await: what the state
+    // remembers as sent is then about that one.
+    bool replaced() => !mounted || !identical(ch, _channel);
     _syncLayoutDirectionIfNeeded();
     // Prepare popup items upfront to avoid using BuildContext after awaits.
     // Image asset paths are sent unresolved, as `setItems` always did.
@@ -1368,100 +1401,33 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
     );
     // Capture context-dependent values before any awaits
     final tint = resolveColorToArgb(_effectiveTint, context);
-    final preIconName = widget.buttonIcon?.name;
-    final preIconSize = widget.buttonIcon?.size;
-    final preIconColor = resolveColorToArgb(widget.buttonIcon?.color, context);
+    final icon = _iconArgs();
     if (_lastTint != tint && tint != null) {
-      await ch.invokeMethod('setStyle', {'tint': tint});
       _lastTint = tint;
+      await ch.invokeMethod('setStyle', {'tint': tint});
+      if (replaced()) return;
     }
     if (_lastStyle != widget.buttonStyle) {
+      _lastStyle = widget.buttonStyle;
       await ch.invokeMethod('setStyle', {
         'buttonStyle': widget.buttonStyle.name,
       });
-      _lastStyle = widget.buttonStyle;
+      if (replaced()) return;
     }
     if (_lastTitle != widget.buttonLabel && widget.buttonLabel != null) {
       _lastTitle = widget.buttonLabel;
       await _setTitle(ch, widget.buttonLabel!);
+      if (replaced()) return;
     }
 
-    if (widget._hasButtonImage) {
-      final iconName = preIconName;
-      final iconSize = preIconSize;
-      final iconColor = preIconColor;
-      final updates = <String, dynamic>{};
-
-      // Handle button imageAsset (takes precedence over SF Symbol)
-      if (widget.buttonImageAsset != null) {
-        // Resolve asset path based on device pixel ratio
-        final resolvedAssetPath = await resolveAssetPathForPixelRatio(
-          widget.buttonImageAsset!.assetPath,
-        );
-        updates['buttonAssetPath'] = resolvedAssetPath;
-        updates['buttonImageData'] = widget.buttonImageAsset!.imageData;
-        // Auto-detect format if not provided (use resolved path)
-        updates['buttonImageFormat'] =
-            widget.buttonImageAsset!.imageFormat ??
-            detectImageFormat(
-              resolvedAssetPath,
-              widget.buttonImageAsset!.imageData,
-            );
-        updates['buttonIconSize'] = widget.buttonImageAsset!.size;
-        if (widget.buttonImageAsset!.color != null) {
-          if (mounted) {
-            updates['buttonIconColor'] = resolveColorToArgb(
-              widget.buttonImageAsset!.color,
-              context,
-            );
-          }
-        }
-        if (widget.buttonImageAsset!.mode != null) {
-          updates['buttonIconRenderingMode'] =
-              widget.buttonImageAsset!.mode!.name;
-        }
-        if (widget.buttonImageAsset!.gradient != null) {
-          updates['buttonIconGradientEnabled'] =
-              widget.buttonImageAsset!.gradient;
-        }
-      } else {
-        // Fallback to SF Symbol
-        if (_lastIconName != iconName && iconName != null) {
-          updates['buttonIconName'] = iconName;
-          _lastIconName = iconName;
-        }
-        if (_lastIconSize != iconSize && iconSize != null) {
-          updates['buttonIconSize'] = iconSize;
-          _lastIconSize = iconSize;
-        }
-        if (_lastIconColor != iconColor && iconColor != null) {
-          updates['buttonIconColor'] = iconColor;
-          _lastIconColor = iconColor;
-        }
-        if (_lastIconWeight != widget.buttonIcon?.weight) {
-          // An empty name goes back to the system's weight.
-          updates['buttonIconWeight'] = widget.buttonIcon?.weight?.name ?? '';
-          _lastIconWeight = widget.buttonIcon?.weight;
-        }
-        if (widget.buttonIcon?.mode != null) {
-          updates['buttonIconRenderingMode'] = widget.buttonIcon!.mode!.name;
-        }
-        if (widget.buttonIcon?.paletteColors != null) {
-          updates['buttonIconPaletteColors'] = widget.buttonIcon!.paletteColors!
-              .map((c) => resolveColorToArgb(c, context))
-              .toList();
-        }
-        if (widget.buttonIcon?.gradient != null) {
-          updates['buttonIconGradientEnabled'] = widget.buttonIcon!.gradient;
-        }
-      }
-
-      if (updates.isNotEmpty) {
-        await ch.invokeMethod('setButtonIcon', updates);
-      }
+    if (widget._hasButtonImage && _lastIcon != '$icon') {
+      _lastIcon = '$icon';
+      await ch.invokeMethod('setButtonIcon', icon);
+      if (replaced()) return;
     }
 
     await ch.invokeMethod('setItems', updItems);
+    if (replaced()) return;
 
     if (_lastSemanticLabel != widget.semanticLabel) {
       _lastSemanticLabel = widget.semanticLabel;
@@ -1473,17 +1439,18 @@ class _CNPopupMenuButtonState extends State<CNPopupMenuButton>
 
   Future<void> _syncBrightnessIfNeeded() async {
     final ch = _channel;
-    if (ch == null) return;
+    if (ch == null || _replacesNative) return;
     // Capture values before awaiting
     final isDark = _isDark;
     final tint = resolveColorToArgb(_effectiveTint, context);
     if (_lastIsDark != isDark) {
-      await ch.invokeMethod('setBrightness', {'isDark': isDark});
       _lastIsDark = isDark;
+      await ch.invokeMethod('setBrightness', {'isDark': isDark});
+      if (!mounted || !identical(ch, _channel)) return;
     }
     if (_lastTint != tint && tint != null) {
-      await ch.invokeMethod('setStyle', {'tint': tint});
       _lastTint = tint;
+      await ch.invokeMethod('setStyle', {'tint': tint});
     }
   }
 
@@ -1615,9 +1582,7 @@ class _PopupShown {
     this.isDark,
     this.title,
     this.semanticLabel,
-    this.iconName,
-    this.iconSize,
-    this.iconColor,
+    this.icon,
     this.style,
     this.rtl,
   });
@@ -1626,9 +1591,7 @@ class _PopupShown {
   final bool? isDark;
   final String? title;
   final String? semanticLabel;
-  final String? iconName;
-  final double? iconSize;
-  final int? iconColor;
+  final String? icon;
   final CNButtonStyle? style;
   final bool? rtl;
 }

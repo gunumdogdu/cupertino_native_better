@@ -123,6 +123,7 @@ class _CNIconState extends State<CNIcon> {
   String? _lastMode;
   bool? _lastGradient;
   String? _lastWeight;
+  String? _lastPalette;
   CNSymbolEffect? _lastEffect;
   Object? _lastEffectTrigger;
   CNSymbolReplaceTransition? _lastReplaceTransition;
@@ -402,7 +403,14 @@ class _CNIconState extends State<CNIcon> {
       _lastGradient = widget.gradient;
     }
     _lastColor = _withDefaultColor(_lastColor, _lastMode);
+    _lastPalette = '${_paletteArgs()}';
   }
+
+  List<int?>? _paletteArgs() => widget.imageAsset != null
+      ? null
+      : widget.symbol?.paletteColors
+            ?.map((c) => resolveColorToArgb(c, context))
+            .toList();
 
   /// Without a colour the native view draws the icon black, which a dark
   /// theme hides; use the theme's label colour, as a native button does.
@@ -483,24 +491,25 @@ class _CNIconState extends State<CNIcon> {
       hasStyleChanges = true;
     }
     if (_lastColor != color) {
-      if (color != null) {
-        style['iconColor'] = color;
-      }
+      // A null takes the colour away, as do the ones below.
+      style['iconColor'] = color;
       _lastColor = color;
       hasStyleChanges = true;
     }
     if (_lastMode != mode) {
-      if (mode != null) {
-        style['iconRenderingMode'] = mode;
-      }
+      style['iconRenderingMode'] = mode;
       _lastMode = mode;
       hasStyleChanges = true;
     }
     if (_lastGradient != gradient) {
-      if (gradient != null) {
-        style['iconGradientEnabled'] = gradient;
-      }
+      style['iconGradientEnabled'] = gradient;
       _lastGradient = gradient;
+      hasStyleChanges = true;
+    }
+    final palette = _paletteArgs();
+    if (_lastPalette != '$palette') {
+      style['iconPaletteColors'] = palette;
+      _lastPalette = '$palette';
       hasStyleChanges = true;
     }
     final weight = widget.imageAsset == null

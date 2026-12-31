@@ -247,13 +247,9 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
     requestedTitle = title
     setButtonContent(title: title, image: makeButtonIconImage(), iconOnly: (title == nil))
     if #available(iOS 15.0, *), var cfg = button.configuration {
-      // Prefer explicit icon mode/color if provided
-      if let symCfg = makeButtonSymbolConfiguration() {
-        cfg.preferredSymbolConfigurationForImage = symCfg
-      } else if let t = tint, btnIconColor == nil, btnIconMode == nil {
-        // Fallback: color the symbol using current button tint if no explicit color/mode
-        cfg.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(hierarchicalColor: t)
-      }
+      // Nil without an icon mode, colour or weight: the symbol is then drawn
+      // in the button's own colour.
+      cfg.preferredSymbolConfigurationForImage = makeButtonSymbolConfiguration()
       button.configuration = cfg
     }
 
@@ -379,11 +375,6 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
           if let n = args["tint"] as? NSNumber {
             self.button.tintColor = Self.colorFromARGB(n.intValue)
             self.applyButtonStyle(buttonStyle: self.currentButtonStyle, round: self.isRoundButton)
-            // If no explicit icon color/mode is set, color the symbol with tint
-            if #available(iOS 15.0, *), self.btnIconColor == nil, self.btnIconMode == nil, let tint = self.button.tintColor, var cfg = self.button.configuration {
-              cfg.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(hierarchicalColor: tint)
-              self.button.configuration = cfg
-            }
           }
           if let bs = args["buttonStyle"] as? String {
             self.currentButtonStyle = bs
@@ -395,19 +386,22 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
         if let args = call.arguments as? [String: Any] {
           // Update cached props
           if let name = args["buttonIconName"] as? String { self.btnIconName = name }
-          if let s = args["buttonIconSize"] as? NSNumber { self.btnIconSize = CGFloat(truncating: s) }
           if let w = args["buttonIconWeight"] as? String { self.btnIconWeight = w.isEmpty ? nil : w }
-          if let c = args["buttonIconColor"] as? NSNumber { self.btnIconColor = Self.colorFromARGB(c.intValue) }
-          if let m = args["buttonIconRenderingMode"] as? String { self.btnIconMode = m }
-          if let pal = args["buttonIconPaletteColors"] as? [NSNumber] { self.btnIconPalette = pal.map { Self.colorFromARGB($0.intValue) } }
+          // Sent without a value: it was taken away.
+          if args.keys.contains("buttonIconSize") {
+            self.btnIconSize = (args["buttonIconSize"] as? NSNumber).map { CGFloat(truncating: $0) }
+          }
+          if args.keys.contains("buttonIconColor") {
+            self.btnIconColor = (args["buttonIconColor"] as? NSNumber).map { Self.colorFromARGB($0.intValue) }
+          }
+          if args.keys.contains("buttonIconRenderingMode") { self.btnIconMode = args["buttonIconRenderingMode"] as? String }
+          if args.keys.contains("buttonIconPaletteColors") {
+            self.btnIconPalette = (args["buttonIconPaletteColors"] as? [NSNumber] ?? []).map { Self.colorFromARGB($0.intValue) }
+          }
           self.setButtonContent(title: self.currentTitle, image: self.makeButtonIconImage(),
                                 iconOnly: self.currentTitle == nil)
           if #available(iOS 15.0, *), var cfg = self.button.configuration {
-            if let symCfg = self.makeButtonSymbolConfiguration() {
-              cfg.preferredSymbolConfigurationForImage = symCfg
-            } else if self.btnIconColor == nil, self.btnIconMode == nil, let tint = self.button.tintColor {
-              cfg.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(hierarchicalColor: tint)
-            }
+            cfg.preferredSymbolConfigurationForImage = self.makeButtonSymbolConfiguration()
             self.button.configuration = cfg
           }
           result(nil)
@@ -739,8 +733,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
       switch mode {
       case "hierarchical":
         if #available(iOS 15.0, *), let c = btnIconColor {
-          let cfg = UIImage.SymbolConfiguration(hierarchicalColor: c)
-          image = image.applyingSymbolConfiguration(cfg) ?? image
+          image = image.applyingSymbolConfiguration(ImageUtils.hierarchicalConfiguration(c)) ?? image
         }
       case "palette":
         if #available(iOS 15.0, *), !btnIconPalette.isEmpty {
@@ -752,13 +745,14 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
           let cfg = UIImage.SymbolConfiguration.preferringMulticolor()
           image = image.applyingSymbolConfiguration(cfg) ?? image
         }
+      case "monochrome":
+        if let c = btnIconColor { image = image.withTintColor(c, renderingMode: .alwaysOriginal) }
       default:
         break
       }
     } else if let col = btnIconColor {
       if #available(iOS 15.0, *) {
-        let cfg = UIImage.SymbolConfiguration(hierarchicalColor: col)
-        image = image.applyingSymbolConfiguration(cfg) ?? image
+        image = image.applyingSymbolConfiguration(ImageUtils.hierarchicalConfiguration(col)) ?? image
       } else {
         image = image.withTintColor(col, renderingMode: .alwaysOriginal)
       }
@@ -782,7 +776,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
     if let mode = btnIconMode {
       switch mode {
       case "hierarchical":
-        if let c = btnIconColor { return UIImage.SymbolConfiguration(hierarchicalColor: c) }
+        if let c = btnIconColor { return ImageUtils.hierarchicalConfiguration(c) }
       case "palette":
         if !btnIconPalette.isEmpty { return UIImage.SymbolConfiguration(paletteColors: btnIconPalette) }
       case "multicolor":
@@ -791,7 +785,7 @@ class CupertinoPopupMenuButtonPlatformView: NSObject, FlutterPlatformView {
         break
       }
     } else if let c = btnIconColor {
-      return UIImage.SymbolConfiguration(hierarchicalColor: c)
+      return ImageUtils.hierarchicalConfiguration(c)
     }
     return nil
   }

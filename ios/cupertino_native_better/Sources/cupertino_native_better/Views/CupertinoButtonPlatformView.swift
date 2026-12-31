@@ -239,8 +239,7 @@ class CupertinoButtonPlatformView: NSObject, FlutterPlatformView {
         switch mode {
         case "hierarchical":
           if #available(iOS 15.0, *), let col = iconColor {
-            let cfg = UIImage.SymbolConfiguration(hierarchicalColor: col)
-            image = image.applyingSymbolConfiguration(cfg) ?? image
+            image = image.applyingSymbolConfiguration(ImageUtils.hierarchicalConfiguration(col)) ?? image
           }
         case "palette":
           if #available(iOS 15.0, *), !iconPalette.isEmpty {
@@ -607,7 +606,7 @@ class CupertinoButtonPlatformView: NSObject, FlutterPlatformView {
               switch mode {
               case "hierarchical":
                 if #available(iOS 15.0, *), let c = args["buttonIconColor"] as? NSNumber {
-                  let cfg = UIImage.SymbolConfiguration(hierarchicalColor: Self.colorFromARGB(c.intValue))
+                  let cfg = ImageUtils.hierarchicalConfiguration(Self.colorFromARGB(c.intValue))
                   image = img.applyingSymbolConfiguration(cfg) ?? img
                 }
               case "palette":

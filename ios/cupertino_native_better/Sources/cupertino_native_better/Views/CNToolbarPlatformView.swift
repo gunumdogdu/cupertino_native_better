@@ -387,12 +387,13 @@ final class CNToolbarPlatformView: NSObject, FlutterPlatformView, UIToolbarDeleg
         .map { ImageUtils.colorFromARGB($0.intValue) }
       switch d["mode"] as? String {
       case "hierarchical":
-        if let color { image = image?.applyingSymbolConfiguration(.init(hierarchicalColor: color)) }
+        if let color { image = image?.applyingSymbolConfiguration(ImageUtils.hierarchicalConfiguration(color)) }
       case "palette":
         let colors = palette.isEmpty ? (color.map { [$0] } ?? []) : palette
         if !colors.isEmpty { image = image?.applyingSymbolConfiguration(.init(paletteColors: colors)) }
       case "multicolor":
-        image = image?.applyingSymbolConfiguration(.preferringMulticolor())
+        // As an original image; a bar draws a template in its own colour.
+        image = image?.applyingSymbolConfiguration(.preferringMulticolor())?.withRenderingMode(.alwaysOriginal)
       default:
         if let color { image = image?.withTintColor(color, renderingMode: .alwaysOriginal) }
       }

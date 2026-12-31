@@ -153,6 +153,7 @@ class _CNSegmentedControlState extends State<CNSegmentedControl>
   bool? _lastEnabled;
   bool? _lastIsDark;
   int? _lastTint;
+  String? _lastIconStyleKey;
   String? _lastSemanticLabel;
   double? _intrinsicWidth;
   String? _lastItemsKey;
@@ -251,19 +252,7 @@ class _CNSegmentedControlState extends State<CNSegmentedControl>
       if (widget.semanticLabel != null) 'semanticLabel': widget.semanticLabel,
       'isDark': _isDark,
       'style': encodeStyle(context, tint: widget.color)
-        ..addAll({
-          if (widget.iconSize != null) 'iconSize': widget.iconSize,
-          if (widget.iconColor != null)
-            'iconColor': resolveColorToArgb(widget.iconColor, context),
-          if (widget.iconPaletteColors != null)
-            'iconPaletteColors': widget.iconPaletteColors!
-                .map((c) => resolveColorToArgb(c, context))
-                .toList(),
-          if (widget.iconGradientEnabled != null)
-            'iconGradientEnabled': widget.iconGradientEnabled,
-          if (widget.iconRenderingMode != null)
-            'iconRenderingMode': widget.iconRenderingMode!.name,
-        }),
+        ..addAll(_iconStyle(context)..removeWhere((_, value) => value == null)),
     };
 
     Widget platformView;
@@ -338,7 +327,10 @@ class _CNSegmentedControlState extends State<CNSegmentedControl>
     'labels': widget.labels,
     if (widget.sfSymbols != null) ...{
       'sfSymbols': widget.sfSymbols!.map((e) => e.name).toList(),
-      'sfSymbolSizes': widget.sfSymbols!.map((e) => e.size).toList(),
+      // [CNSegmentedControl.iconSize] wins: a symbol always has a size.
+      'sfSymbolSizes': widget.sfSymbols!
+          .map((e) => widget.iconSize ?? e.size)
+          .toList(),
       'sfSymbolColors': widget.sfSymbols!
           .map((e) => resolveColorToArgb(e.color, context))
           .toList(),
@@ -360,6 +352,17 @@ class _CNSegmentedControlState extends State<CNSegmentedControl>
             .map((e) => e.weight?.name)
             .toList(),
     },
+  };
+
+  /// The style of the symbols that don't set their own. A null value takes
+  /// the native control back to its default.
+  Map<String, dynamic> _iconStyle(BuildContext context) => <String, dynamic>{
+    'iconColor': resolveColorToArgb(widget.iconColor, context),
+    'iconPaletteColors': widget.iconPaletteColors
+        ?.map((c) => resolveColorToArgb(c, context))
+        .toList(),
+    'iconGradientEnabled': widget.iconGradientEnabled,
+    'iconRenderingMode': widget.iconRenderingMode?.name,
   };
 
   /// What decides whether the items changed: their labels and symbols.
@@ -409,6 +412,7 @@ class _CNSegmentedControlState extends State<CNSegmentedControl>
     _lastEnabled = widget.enabled;
     _lastIsDark = _isDark;
     _lastTint = resolveColorToArgb(widget.color, context);
+    _lastIconStyleKey = _iconStyle(context).toString();
     _lastSemanticLabel = widget.semanticLabel;
   }
 
@@ -423,7 +427,7 @@ class _CNSegmentedControlState extends State<CNSegmentedControl>
     final channel = _channel;
     if (channel == null) return;
 
-    final tint = resolveColorToArgb(widget.color, context);
+    final style = _changedStyle();
     final itemsKey = _itemsKey(context);
     final items = _itemParams(context);
     final labelStyle = _labelStyle(context);
@@ -459,10 +463,7 @@ class _CNSegmentedControlState extends State<CNSegmentedControl>
       });
       _lastSelected = widget.selectedIndex;
     }
-    if (_lastTint != tint && tint != null) {
-      await channel.invokeMethod('setStyle', {'tint': tint});
-      _lastTint = tint;
-    }
+    if (style.isNotEmpty) await channel.invokeMethod('setStyle', style);
     if (_lastSemanticLabel != widget.semanticLabel) {
       _lastSemanticLabel = widget.semanticLabel;
       await channel.invokeOptionalMethod('setSemanticLabel', {
@@ -487,14 +488,26 @@ class _CNSegmentedControlState extends State<CNSegmentedControl>
     final channel = _channel;
     if (channel == null) return;
     final isDark = _isDark;
-    final tint = resolveColorToArgb(widget.color, context);
+    final style = _changedStyle();
     if (_lastIsDark != isDark) {
-      await channel.invokeMethod('setBrightness', {'isDark': isDark});
       _lastIsDark = isDark;
+      await channel.invokeMethod('setBrightness', {'isDark': isDark});
     }
-    if (_lastTint != tint && tint != null) {
-      await channel.invokeMethod('setStyle', {'tint': tint});
-      _lastTint = tint;
-    }
+    if (style.isNotEmpty) await channel.invokeMethod('setStyle', style);
+  }
+
+  /// The colours that changed since they were last sent, for `setStyle`; a
+  /// null value goes back to the system's. Counted as sent, so that a theme
+  /// change, which syncs twice, sends them once.
+  Map<String, dynamic> _changedStyle() {
+    final tint = resolveColorToArgb(widget.color, context);
+    final icons = _iconStyle(context);
+    final style = <String, dynamic>{
+      if (_lastTint != tint) 'tint': tint,
+      if (_lastIconStyleKey != icons.toString()) ...icons,
+    };
+    _lastTint = tint;
+    _lastIconStyleKey = icons.toString();
+    return style;
   }
 }

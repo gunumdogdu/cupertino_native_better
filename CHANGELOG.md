@@ -1,3 +1,30 @@
+## 2.26.2
+
+> A `CNSegmentedControl` keeps its selection when its colour changes, on a light/dark switch for example (#271). A `CNPopupMenuButton` that changes and changes back within a few seconds reports its menu's selections again. Symbol colours are drawn on Liquid Glass in every rendering mode.
+
+### Fixed — a segmented control lost its selection when `color` changed (#271)
+- **The bug.** On iOS, a `CNSegmentedControl` whose `color` changed, such as one that follows light and dark mode, showed no selected segment from then on. `selectedIndex` hadn't changed, so nothing selected it again.
+- **Why.** The native control builds its segments again when its style changes, and removing them clears the selection.
+- **The fix.** The selection is kept while the segments are built again, and they are built again only when the icons' style changed. macOS kept its selection already.
+- `iconColor`, `iconRenderingMode`, `iconPaletteColors` and `iconGradientEnabled` now apply when they change, on iOS and macOS. Before, they applied only when the control was created. A `color` set back to null gives the system's colour again.
+
+### Fixed — `CNSegmentedControl.iconSize` had no effect
+- It is documented to override the size of all symbols, but every `CNSymbol` has a size (24 by default) and that one was used. **If your app sets `iconSize`, its symbols now take that size.**
+
+### Fixed — a popup menu button could stop reporting selections
+- **The bug.** A `CNPopupMenuButton` that changed and changed back within about five seconds, by its symbol (play, pause, play) or by light and dark mode, still opened its menu, but `onSelected` was no longer called, and it could show the other symbol or the other mode's colours. Since 2.8.0.
+- **Why.** Such a change shows another native button, and the previous one is kept for a moment to be shown again. When it was, letting go of the other one also disconnected the one just shown. The outgoing button was also given the new symbol and colours before it was put away.
+- **The fix.** Each native button is let go of by itself, with a record of what it really shows, and one that is about to be replaced is left as it is.
+
+### Fixed — symbol colours on Liquid Glass, and colours that were taken away
+- On iOS, `CNButton`, `CNPopupMenuButton` and `CNToolbar` drew a symbol with a `color` and `CNSymbolRenderingMode.hierarchical` in black or white on glass. `CNPopupMenuButton` did so for a `color` without a mode as well, and ignored it in every style with `monochrome`. `CNToolbar` drew `multicolor` symbols in one colour. They now have their colours, as the other styles do.
+- A `color`, `mode` or `paletteColors` that is changed or taken away from the symbol of a `CNButton`, `CNPopupMenuButton` or `CNIcon` now applies to the control on screen. So do `CNSlider.thumbColor` and `trackBackgroundColor` when they are set back to null.
+- `CNIcon` draws `paletteColors` on macOS.
+- A `CNButton` with an `imageAsset` sent its image to the native button on every rebuild; it sends it when it changes.
+- **Checked.** A repro screen (`PROBE=issue271`) on the iPhone 17 Pro simulator (iOS 26.2), the iPhone 18 Pro simulator (iOS 27.0) and macOS 27.2: each control is updated in place next to a new one with the same values, through light, dark, other icon styles, no style and back, and the two look the same at every step. With real touches on iOS 26.2, play, pause, play and then a menu item: 2.26.1 shows "pause" and counts no selection, and now it shows "play" and counts it. The hierarchical colours were compared with the system's own over 20 symbols on both iOS versions, with no differing pixel. The Dart tests for all of this fail on 2.26.1.
+
+Thanks to @bernd70 for #271, with the cause, an example and a proposed fix.
+
 ## 2.26.1
 
 > On Flutter versions before 3.50.3, hiding a page with one of these controls and showing it again no longer empties the accessibility tree on iOS (#269).
