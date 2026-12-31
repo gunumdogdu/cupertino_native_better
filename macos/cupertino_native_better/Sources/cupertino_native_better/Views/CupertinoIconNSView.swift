@@ -225,7 +225,7 @@ class CupertinoIconNSView: NSView {
     if let s = size {
       if #available(macOS 12.0, *) {
         let cfg = NSImage.SymbolConfiguration(pointSize: s, weight: CNSymbolWeight.fontWeight(weight) ?? .regular)
-        image = image.withSymbolConfiguration(cfg) ?? image
+        image = image.applyingSymbolConfiguration(cfg) ?? image
       }
     }
 
@@ -240,16 +240,16 @@ class CupertinoIconNSView: NSView {
       case "hierarchical":
         if #available(macOS 12.0, *), let c = color {
           let cfg = NSImage.SymbolConfiguration(hierarchicalColor: c)
-          image = image.withSymbolConfiguration(cfg) ?? image
+          image = image.applyingSymbolConfiguration(cfg) ?? image
         }
       case "multicolor":
         if #available(macOS 12.0, *) {
           let cfg = NSImage.SymbolConfiguration.preferringMulticolor()
-          image = image.withSymbolConfiguration(cfg) ?? image
+          image = image.applyingSymbolConfiguration(cfg) ?? image
         }
       case "palette":
         if #available(macOS 12.0, *), !palette.isEmpty {
-          image = image.withSymbolConfiguration(.init(paletteColors: palette)) ?? image
+          image = image.applyingSymbolConfiguration(.init(paletteColors: palette)) ?? image
         }
       default:
         break
@@ -273,22 +273,22 @@ class CupertinoIconNSView: NSView {
     var image = base
     var tint: NSColor? = color ?? .black
     if let s = size, #available(macOS 12.0, *) {
-      image = image.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: s, weight: CNSymbolWeight.fontWeight(weight) ?? .regular)) ?? image
+      image = image.applyingSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: s, weight: CNSymbolWeight.fontWeight(weight) ?? .regular)) ?? image
     }
     switch renderingMode {
     case "hierarchical":
       if #available(macOS 12.0, *), let c = color {
-        image = image.withSymbolConfiguration(NSImage.SymbolConfiguration(hierarchicalColor: c)) ?? image
+        image = image.applyingSymbolConfiguration(NSImage.SymbolConfiguration(hierarchicalColor: c)) ?? image
         tint = nil
       }
     case "palette":
       if #available(macOS 12.0, *), !palette.isEmpty {
-        image = image.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: palette)) ?? image
+        image = image.applyingSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: palette)) ?? image
         tint = nil
       }
     case "multicolor":
       if #available(macOS 12.0, *) {
-        image = image.withSymbolConfiguration(NSImage.SymbolConfiguration.preferringMulticolor()) ?? image
+        image = image.applyingSymbolConfiguration(NSImage.SymbolConfiguration.preferringMulticolor()) ?? image
         tint = nil
       }
     default:

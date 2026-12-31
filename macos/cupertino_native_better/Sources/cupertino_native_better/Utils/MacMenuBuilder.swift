@@ -139,11 +139,8 @@ enum MacMenuBuilder {
         action.redTitle = red
         item.attributedTitle = red
         if let image = item.image, image.isTemplate, level.color(i) == nil {
-          // An icon without a colour of its own: an SF Symbol in the red
-          // palette, any other image (asset, custom icon) tinted red.
-          let symbol = image.withSymbolConfiguration(.init(paletteColors: [.systemRed]))
-          let redImage = symbol.flatMap { $0 === image ? nil : $0 }
-            ?? ImageUtils.tinted(image, with: .systemRed)
+          // An icon without a colour of its own is drawn red as well.
+          let redImage = ImageUtils.tinted(image, with: .systemRed)
           action.redImage = redImage
           item.image = redImage
         } else {

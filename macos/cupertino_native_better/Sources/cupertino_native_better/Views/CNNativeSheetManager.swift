@@ -362,7 +362,7 @@ struct MacPageSegments: NSViewRepresentable {
       return nil
     }
     if let w = CNSymbolWeight.fontWeight(segment.weight) {
-      glyph = glyph.withSymbolConfiguration(.init(pointSize: NSFont.systemFontSize, weight: w)) ?? glyph
+      glyph = glyph.applyingSymbolConfiguration(.init(pointSize: NSFont.systemFontSize, weight: w)) ?? glyph
     }
     guard let badge = segment.badge else { return glyph }
     let text = NSAttributedString(

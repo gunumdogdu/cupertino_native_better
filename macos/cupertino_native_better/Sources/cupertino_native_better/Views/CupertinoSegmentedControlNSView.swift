@@ -215,26 +215,24 @@ class CupertinoSegmentedControlNSView: NSView {
     let requested = (i < perSymbolSizes.count ? perSymbolSizes[i] : nil) ?? 24
     let weight = CNSymbolWeight.fontWeight(i < perSymbolWeights.count ? perSymbolWeights[i] : nil) ?? .regular
     let size = NSImage.SymbolConfiguration(pointSize: max(8, 13 * requested / 24), weight: weight, scale: .large)
-    guard !selected, let colors = colorConfiguration(i) else {
-      return image.withSymbolConfiguration(size) ?? image
-    }
-    return image.withSymbolConfiguration(size.applying(colors)) ?? image
+    let sized = image.applyingSymbolConfiguration(size) ?? image
+    return selected ? sized : colored(sized, segment: i)
   }
 
-  /// The colours of segment [i]'s symbol, or nil for a template symbol.
-  private func colorConfiguration(_ i: Int) -> NSImage.SymbolConfiguration? {
+  /// [symbol] in the colours of segment [i], or as it is without any.
+  private func colored(_ symbol: NSImage, segment i: Int) -> NSImage {
     let mode = (i < perSymbolModes.count ? perSymbolModes[i] : nil) ?? defaultIconRenderingMode
     let color = (i < perSymbolColors.count ? perSymbolColors[i] : nil) ?? defaultIconColor
     let palette = (i < perSymbolPalettes.count && !perSymbolPalettes[i].isEmpty) ? perSymbolPalettes[i] : defaultIconPalette
     switch mode {
     case "hierarchical":
-      return color.map { NSImage.SymbolConfiguration(hierarchicalColor: $0) }
+      return color.flatMap { symbol.applyingSymbolConfiguration(.init(hierarchicalColor: $0)) } ?? symbol
     case "palette":
-      return palette.isEmpty ? nil : NSImage.SymbolConfiguration(paletteColors: palette)
+      return palette.isEmpty ? symbol : symbol.applyingSymbolConfiguration(.init(paletteColors: palette)) ?? symbol
     case "multicolor":
-      return NSImage.SymbolConfiguration.preferringMulticolor()
+      return symbol.applyingSymbolConfiguration(.preferringMulticolor()) ?? symbol
     default:
-      return color.map { NSImage.SymbolConfiguration(paletteColors: [$0]) }
+      return color.map { ImageUtils.tinted(symbol, with: $0) } ?? symbol
     }
   }
 

@@ -350,7 +350,7 @@ class CupertinoTabBarNSView: NSView {
       pointSize: Self.symbolPointSize(requestedSize),
       weight: CNSymbolWeight.fontWeight(weight) ?? .regular
     )
-    return base.withSymbolConfiguration(config) ?? base
+    return base.applyingSymbolConfiguration(config) ?? base
   }
 
   /// A Mac segmented control shows symbols at its label size. `CNSymbol`

@@ -174,7 +174,18 @@ enum ImageUtils {
 
   /// `image` with every opaque pixel painted `color`, as a resolution-
   /// independent image (drawn again at each backing scale).
+  ///
+  /// An SF Symbol stays a symbol, with its size and weight: the monochrome
+  /// variant in one palette colour. A palette colour alone would also fill
+  /// the parts the symbol leaves open, such as the cross of
+  /// `xmark.circle.fill`.
   static func tinted(_ image: NSImage, with color: NSColor) -> NSImage {
+    if #available(macOS 13.0, *),
+       let symbol = image.applyingSymbolConfiguration(
+         NSImage.SymbolConfiguration(paletteColors: [color]).applying(.preferringMonochrome())),
+       !symbol.isTemplate {
+      return symbol
+    }
     let out = NSImage(size: image.size, flipped: false) { rect in
       image.draw(in: rect)
       color.set()
@@ -182,6 +193,10 @@ enum ImageUtils {
       return true
     }
     out.isTemplate = false
+    // A control places and sizes an image by this rect, which is smaller
+    // than the image for most symbols.
+    out.alignmentRect = image.alignmentRect
+    out.accessibilityDescription = image.accessibilityDescription
     return out
   }
 
@@ -204,29 +219,29 @@ enum ImageUtils {
       return nil
     }
     if let size = size, size > 0 {
-      image = image.withSymbolConfiguration(.init(pointSize: size, weight: weight)) ?? image
+      image = image.applyingSymbolConfiguration(.init(pointSize: size, weight: weight)) ?? image
     } else if weight != .regular {
       // A symbol without a configuration is drawn at the system font size;
       // a weight needs a size to go with it.
-      image = image.withSymbolConfiguration(.init(pointSize: NSFont.systemFontSize, weight: weight)) ?? image
+      image = image.applyingSymbolConfiguration(.init(pointSize: NSFont.systemFontSize, weight: weight)) ?? image
     }
     switch mode {
     case "hierarchical":
       if let c = color {
-        image = image.withSymbolConfiguration(.init(hierarchicalColor: c)) ?? image
+        image = image.applyingSymbolConfiguration(.init(hierarchicalColor: c)) ?? image
       }
     case "palette":
       if !palette.isEmpty {
-        image = image.withSymbolConfiguration(.init(paletteColors: palette)) ?? image
+        image = image.applyingSymbolConfiguration(.init(paletteColors: palette)) ?? image
       } else if let c = color {
-        image = image.withSymbolConfiguration(.init(paletteColors: [c])) ?? image
+        image = tinted(image, with: c)
       }
     case "multicolor":
-      image = image.withSymbolConfiguration(.preferringMulticolor()) ?? image
+      image = image.applyingSymbolConfiguration(.preferringMulticolor()) ?? image
     default:
       // Monochrome, or no mode: one colour for the whole symbol.
       if let c = color {
-        image = image.withSymbolConfiguration(.init(paletteColors: [c])) ?? image
+        image = tinted(image, with: c)
       }
     }
     return image
@@ -302,5 +317,18 @@ enum ImageUtils {
     } else {
       NSLog("[cupertino_native_better] could not load \(what)")
     }
+  }
+}
+
+extension NSImage {
+  /// The symbol with `configuration` added to the one it has, or nil when
+  /// this is not an SF Symbol, like `UIImage.applyingSymbolConfiguration`.
+  ///
+  /// `withSymbolConfiguration` replaces the configuration instead: a colour
+  /// set after a size took the size and weight away.
+  func applyingSymbolConfiguration(_ configuration: SymbolConfiguration) -> NSImage? {
+    let image = withSymbolConfiguration(symbolConfiguration.applying(configuration))
+    // AppKit hands back any other image as it is.
+    return image === self ? nil : image
   }
 }

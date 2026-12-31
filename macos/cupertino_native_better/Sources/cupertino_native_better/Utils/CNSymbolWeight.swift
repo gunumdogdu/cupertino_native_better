@@ -40,7 +40,7 @@ enum CNSymbolWeight {
   /// there's no weight.
   static func apply(_ name: Any?, pointSize: CGFloat, to image: NSImage) -> NSImage {
     guard let weight = fontWeight(name) else { return image }
-    return image.withSymbolConfiguration(
+    return image.applyingSymbolConfiguration(
       NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
     ) ?? image
   }

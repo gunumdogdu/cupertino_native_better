@@ -1,3 +1,20 @@
+## 2.27.0
+
+> On macOS, SF Symbols with a colour are drawn at the size and weight they ask for. **Coloured icons in macOS apps get larger:** they used to be drawn at 13 points, whatever their size. iOS is unchanged.
+
+### Fixed — a colour took away a symbol's size and weight on macOS
+- **The bug.** A `CNSymbol` with a `color`, `paletteColors`, or the `hierarchical` or `multicolor` mode was drawn at the system's 13 points in regular weight. `CNSymbol('heart', size: 28, weight: CNSymbolWeight.heavy)` came out right, and the same symbol with `color: CupertinoColors.systemRed` was half as large and thin.
+- **Where.** `CNButton`, `CNPopupMenuButton`, the menus of `CNPopupMenuButton`, `CNContextMenu`, `CNPopupGesture` and `CNActionSheet` (the red icon of a destructive item too), and `CNToolbar`, whose items lost the weight. `CNIcon` had the right size but lost the weight, except with a plain `color`.
+- **Why.** The size and the colour are two symbol configurations. UIKit adds the second to the first; AppKit's `withSymbolConfiguration` replaces it.
+- **The fix.** The configurations are combined. A coloured symbol now has the size, weight and position of the same symbol without a colour, which hasn't changed and matches a stock AppKit or SwiftUI button. **If you raised a `size` to make up for this, set it back.**
+
+### Fixed — `xmark.circle.fill` without its cross on macOS
+- In one plain colour, a symbol with a cut-out, such as `xmark.circle.fill` or `checkmark.seal.fill`, was a solid shape in the controls above, in `CNSegmentedControl` and as a tinted `CNSearchBar.searchIconName`. The cut-out stays open now, as on iOS.
+
+### Fixed — `tint` made some symbols smaller on macOS
+- On a glass, gray or bordered `CNButton` or `CNPopupMenuButton`, a tall or wide symbol such as `square.and.arrow.up` shrank by about a fifth when the button had a `tint`, and a button with a title next to it asked for more height (48 points instead of 36). Both are now the same with and without a tint.
+- **Checked.** A repro screen (`PROBE=macsymbols`) on macOS 27.2 shows each symbol without a colour next to every way to colour it, and all of a row now measure the same. Menus, the toolbar, the search bar, custom icons, image assets and disabled buttons were compared between 2.26.2 and this version in the plugin's own code; custom icons and image assets are drawn as before.
+
 ## 2.26.2
 
 > A `CNSegmentedControl` keeps its selection when its colour changes, on a light/dark switch for example (#271). A `CNPopupMenuButton` that changes and changes back within a few seconds reports its menu's selections again. Symbol colours are drawn on Liquid Glass in every rendering mode.

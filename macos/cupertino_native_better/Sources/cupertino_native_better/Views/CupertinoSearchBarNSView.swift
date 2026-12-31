@@ -511,23 +511,23 @@ class CupertinoSearchBarNSView: NSView, NSSearchFieldDelegate {
     if searchIconName != "magnifyingglass" || tint != nil {
       var image = searchIconName == "magnifyingglass"
         ? cell.searchButtonCell?.image
-        : Self.symbol(searchIconName, color: nil, weight: searchIconWeight)
+        : Self.symbol(searchIconName, weight: searchIconWeight)
       if let tint = tint {
-        image = image?.withSymbolConfiguration(.init(paletteColors: [tint])) ?? image
+        image = image.map { ImageUtils.tinted($0, with: tint) }
       }
       cell.searchButtonCell?.image = image
       cell.searchButtonCell?.alternateImage = image
     }
     cell.resetCancelButtonCell()
     if clearIconName != "xmark.circle.fill" {
-      var image = Self.symbol(clearIconName, color: nil, weight: clearIconWeight)
+      var image = Self.symbol(clearIconName, weight: clearIconWeight)
       if let color = clearButtonColor ?? placeholderColor, let symbol = image {
-        image = Self.tinted(symbol, color)
+        image = ImageUtils.tinted(symbol, with: color)
       }
       cell.cancelButtonCell?.image = image
     } else if let color = clearButtonColor,
-              let image = cell.cancelButtonCell?.image ?? Self.symbol(clearIconName, color: nil, weight: clearIconWeight) {
-      let tinted = Self.tinted(image, color)
+              let image = cell.cancelButtonCell?.image ?? Self.symbol(clearIconName, weight: clearIconWeight) {
+      let tinted = ImageUtils.tinted(image, with: color)
       cell.cancelButtonCell?.image = tinted
       cell.cancelButtonCell?.alternateImage = tinted
     }
@@ -535,7 +535,7 @@ class CupertinoSearchBarNSView: NSView, NSSearchFieldDelegate {
   }
 
   private func applyCollapsedButtonStyle() {
-    collapsedButton.image = Self.symbol(searchIconName, color: nil, weight: searchIconWeight)
+    collapsedButton.image = Self.symbol(searchIconName, weight: searchIconWeight)
     collapsedButton.contentTintColor = tint
     #if compiler(>=6.2)
     if #available(macOS 26.0, *) {
@@ -561,29 +561,12 @@ class CupertinoSearchBarNSView: NSView, NSSearchFieldDelegate {
     return .mini
   }
 
-  /// [image] drawn in one [color], as iOS draws a coloured symbol: the
-  /// parts the symbol leaves open, such as the cross of
-  /// `xmark.circle.fill`, stay open. (One palette colour would fill them.)
-  private static func tinted(_ image: NSImage, _ color: NSColor) -> NSImage {
-    NSImage(size: image.size, flipped: false) { rect in
-      image.draw(in: rect)
-      color.set()
-      rect.fill(using: .sourceAtop)
-      return true
-    }
-  }
-
-  private static func symbol(_ name: String, color: NSColor?, weight: String? = nil) -> NSImage? {
+  private static func symbol(_ name: String, weight: String? = nil) -> NSImage? {
     guard var image = NSImage(systemSymbolName: name, accessibilityDescription: nil) else { return nil }
     if let w = CNSymbolWeight.fontWeight(weight) {
-      image = image.withSymbolConfiguration(.init(pointSize: NSFont.systemFontSize, weight: w)) ?? image
+      image = image.applyingSymbolConfiguration(.init(pointSize: NSFont.systemFontSize, weight: w)) ?? image
     }
-    if let color = color {
-      let config = NSImage.SymbolConfiguration(paletteColors: [color])
-      image = image.withSymbolConfiguration(config) ?? image
-    } else {
-      image.isTemplate = true
-    }
+    image.isTemplate = true
     return image
   }
 

@@ -291,6 +291,9 @@
 //     with BRIGHTNESS=system is the reporter's example; ICONS=true shows
 //     buttons and icons; MODES=true every rendering mode; MENU=true: tap
 //     Play / pause twice, then choose from the menu, which must count it)
+//   flutter run -d macos -t lib/pr_probe_entry.dart --dart-define=PROBE=macsymbols
+//     (macOS: each row is one symbol at one size, without and with colours;
+//     all of a row should be equally large)
 //
 //   flutter run -t lib/pr_probe_entry.dart --dart-define=PROBE=gauge
 //     (2.3.0: CNGauge; AUTO=true moves the value every 2.5 s through the
@@ -372,6 +375,7 @@ import 'demos/issue265_scroll_edge_corners_test.dart';
 import 'demos/issue267_dot_badge_press_test.dart';
 import 'demos/issue269_accessibility_tree_test.dart';
 import 'demos/issue271_segmented_selection_test.dart';
+import 'demos/macos_symbol_size_test.dart';
 import 'demos/pr258_tab_bar_frames_test.dart';
 import 'demos/pr261_tab_bar_launch_test.dart';
 import 'demos/issue226_foldable_cold_start_test.dart';
@@ -586,6 +590,7 @@ class _ProbeApp extends StatelessWidget {
     if (_probe == 'issue271') {
       return const Issue271SegmentedSelectionTestPage(autoCycle: _auto);
     }
+    if (_probe == 'macsymbols') return const MacosSymbolSizeTestPage();
     if (_probe == 'issue263') {
       return const Issue263DatePickerWheelsScrollTestPage();
     }
